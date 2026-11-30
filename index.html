@@ -326,6 +326,7 @@
     border-radius:var(--radius-sm);padding:3px 8px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;}
   .ex-import:hover{border-color:var(--accent);color:var(--accent);}
   .sum-tag{font-size:11px;font-weight:400;color:var(--text-faint);vertical-align:1px;}
+  .sum-tag.home{color:var(--personal);}
   .sum-sets{display:flex;flex-direction:column;gap:2px;}
   /* 메모가 길어도 '1세트 12회 × 20kg' 은 한 줄에 붙어 있어야 한다 → 칸을 세 개로 나눈다 */
   .sum-set{display:grid;grid-template-columns:38px auto minmax(0,1fr);gap:2px 9px;align-items:baseline;font-size:13px;}
@@ -648,6 +649,11 @@
   .rt-card .chev{color:var(--text-faint);font-size:18px;flex:none;}
   .rt-item{border:1px solid var(--line);border-radius:var(--radius-md);padding:13px 15px;margin-bottom:10px;background:var(--surface);}
   .rt-item .hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .rt-drag{align-self:center;height:28px;margin:-4px 0 -4px -6px;}
+  .rt-item.dragging{position:relative;z-index:30;opacity:.98;
+    border-color:var(--drag-ink);box-shadow:0 10px 26px -8px var(--drag-deep);}
+  .rt-item.dragging .rt-drag{background:var(--drag-grip-bg);color:var(--drag-deep);}
+  .rt-item.shifting{transition:transform .16s ease;}
   .rt-item .nm{font-size:14.5px;font-weight:700;}
   .rt-item .sum{font-size:12px;color:var(--text-muted);}
   .rt-item .steps{font-size:12.5px;color:var(--text-muted);line-height:1.7;margin-top:8px;white-space:pre-wrap;}
@@ -658,6 +664,8 @@
   .rt-item.tap:hover{border-color:var(--text-faint);}
   .rt-item .chev{margin-left:auto;color:var(--text-faint);font-size:15px;}
   .rt-linked{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-faint);margin-top:4px;}
+  .rt-linked.rt-unlinked{align-items:flex-start;}
+  .rt-linked.rt-unlinked b{font-weight:inherit;color:var(--text-muted);}
   .rt-one{flex:none;margin-left:auto;border:1px solid var(--line);background:var(--surface);color:var(--text-muted);
     border-radius:var(--radius-sm);padding:4px 9px;font-size:11px;cursor:pointer;font-family:inherit;white-space:nowrap;}
   .rt-one:hover{border-color:var(--accent);color:var(--accent);}
@@ -820,6 +828,10 @@
   .ex-set-card.dragging .ex-drag{background:var(--drag-grip-bg);color:var(--drag-deep);}
   .ex-set-card.shifting{transition:transform .16s ease;}
   .set-group-label{font-size:11px;font-weight:600;color:var(--text-faint);margin:10px 0 5px;}
+  /* 홈트 체크 — 입력 상태라 색은 쓰지 않는다 */
+  .home-row{display:flex;align-items:center;gap:7px;margin:8px 0 2px;font-size:12.5px;
+    color:var(--text-muted);cursor:pointer;}
+  .home-row input{width:16px;height:16px;margin:0;accent-color:var(--personal);flex:none;}
   .set-rows{display:flex;flex-direction:column;gap:6px;}
   .set-row{display:grid;grid-template-columns:46px 1fr auto 1fr auto;align-items:center;gap:6px;}
   .set-idx{font-size:12px;color:var(--text-faint);font-family:var(--font-mono);}
@@ -1185,8 +1197,9 @@ const PARTS = {
   leg:{label:'하체', color:'var(--p-leg)'},
   core:{label:'코어', color:'var(--p-core)'},
   cardio:{label:'유산소', color:'var(--p-cardio)'},
+  etc:{label:'기타', color:'var(--text-faint)'},
 };
-const PART_ORDER = ['chest','back','shoulder','arm','leg','core','cardio'];
+const PART_ORDER = ['chest','back','shoulder','arm','leg','core','cardio','etc'];
 
 // 자주 챙기는 것부터 앞에 둔다.
 const COMMON_SUPPLEMENTS = [
@@ -1769,7 +1782,12 @@ function parseRoutineChunk(name, lines){
       else routine.notes.push(body);
       return;
     }
-    start(t);                                  // 표시 없는 줄 = 운동 이름
+    /* 표시 없는 줄 = 운동 이름.
+       단, '- 설명…' 이 길어서 다음 줄로 넘어간 경우(앞의 - 가 없다)는 새 운동이 아니라
+       그 운동 설명의 이어진 줄이다. 이름처럼 안 생겼고 이미 운동이 열려 있으면 메모로 붙인다.
+       (예: "위에서 잠깐 멈춘다 생각해주기" 가 운동으로 잡히던 것) */
+    if(item && !looksLikeName(t)){ item.notes.push(t); return; }
+    start(t);
   });
   push();
 
@@ -2129,6 +2147,7 @@ function normalizeLog(raw, date){
     // 예전 기록에는 없으므로 여기서 채워 준다. 화면의 data-* 는 전부 이 uid 로 가리킨다.
     uid: e.uid || newExUid(),
     mode: e.mode==='pt' ? 'pt' : 'mine',      // 선생님 운동법대로 / 내 방식대로
+    home: !!e.home,                           // 집에서 한 운동(홈트)
     ptPlanId: e.ptPlanId || null,             // 따라한 선생님 운동법
     note: e.note || '',                       // 운동 중 메모
     photos: Array.isArray(e.photos) ? e.photos : [],
@@ -2190,7 +2209,7 @@ const LS_KEY = 'fitlog.v1';
    "저장했어요" 가 떠도 실제로는 아무것도 안 남는다(기록이 사라진 것처럼 보임).
    그래서 사진 알맹이는 용량이 훨씬 큰 IndexedDB 에 따로 두고,
    localStorage 에는 글자 기록만 남긴다. */
-const APP_BUILD = '2026-11-24 컨디션쪽지';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
+const APP_BUILD = '2026-11-30 홈트표기';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
 const IDB_NAME = 'fitlog', IDB_STORE = 'photos';
 let _idb = null;
 /* 창고에 확실히 들어간 사진 id.
@@ -3220,7 +3239,7 @@ function workoutExsHtml(log, opts){
       .concat((en.workSets||[]).map((x,i)=>({n:(i+1)+'세트', x})))
       .filter(r=> r.x.reps!=='' || r.x.weight!=='' || r.x.failed || r.x.memo);
     return `<div class="sum-ex">
-      <div class="sum-ex-name">${ex.name}${en.minutes? ` <span class="ex-set-min">${en.minutes}분</span>`:''}${en.mode==='pt'? ` <span class="sum-tag">선생님</span>`:''}${
+      <div class="sum-ex-name">${ex.name}${en.minutes? ` <span class="ex-set-min">${en.minutes}분</span>`:''}${en.home? ` <span class="sum-tag home">홈트</span>`:''}${en.mode==='pt'? ` <span class="sum-tag">선생님</span>`:''}${
         impFrom ? `<button class="ex-import" data-eximport="${exIdx}" data-exday="${impFrom}">가져오기</button>` : ''}</div>
       ${rows.length ? `<div class="sum-sets">${rows.map(r=>
         `<div class="sum-set${r.x.failed?' failed':''}"><span class="n">${r.n}</span><span class="v">${setLineText(r.x)}</span><span class="sx">${
@@ -3867,6 +3886,7 @@ function renderExerciseCards(log){
         <button data-mode="mine" class="${entry.mode!=='pt'?'on':''}">내 방식대로</button>
         <button data-mode="pt" class="${entry.mode==='pt'?'on':''}">선생님 운동법</button>
       </div>
+      <label class="home-row"><input type="checkbox" data-homeex="${entry.uid}"${entry.home?' checked':''}><span>집에서 한 운동 (홈트)</span></label>
       ${ptHintHtml(entry)}
       ${warmup.length? `<div class="set-group-label">웜업</div>
       <div class="set-rows">${warmup.map((s,i)=>setRow(entry.uid,'warmupSets',i,s,'W')).join('')}</div>` : ''}
@@ -3998,21 +4018,24 @@ window.addEventListener('resize', closeSetMenu);
    끄는 동안 DOM 은 그대로 두고, 끌리는 카드만 손가락을 따라가고
    지나친 카드들은 카드 높이만큼 통째로 밀린다 → 자리가 한 칸씩 딱 열린다.
    놓을 때 계산된 자리로 배열을 바꾼다. */
-function wireCardReorder(ds, body){
-  const wrap = body.querySelector('#exCardsWrap');
+/* 세로 목록 순서 바꾸기 — 운동 카드와 선생님 루틴 항목이 같이 쓴다.
+   wrap 안의 itemSel 을 손잡이(handleSel)로 끌어 옮기고, 놓으면 onDrop(from,to) 을 부른다. */
+function wireReorder({wrap, itemSel, handleSel, gap=10, onDrop}){
   if(!wrap) return;
-  wrap.querySelectorAll('[data-draghandle]').forEach(handle=>{
+  wrap.querySelectorAll(handleSel).forEach(handle=>{
+    handle.addEventListener('click', e=>{ e.stopPropagation(); e.preventDefault(); });
     handle.addEventListener('pointerdown', e=>{
       if(e.button != null && e.button !== 0) return;
-      const card = handle.closest('.ex-set-card');
-      const cards = [...wrap.querySelectorAll('.ex-set-card')];
+      const card = handle.closest(itemSel);
+      const cards = [...wrap.querySelectorAll(itemSel)];
       if(cards.length < 2) return;
       e.preventDefault();
+      e.stopPropagation();                        // 항목을 펼치는 클릭과 겹치지 않게
       handle.setPointerCapture(e.pointerId);
 
       const from = cards.indexOf(card);
       const rects = cards.map(c=>c.getBoundingClientRect());
-      const h = rects[from].height + 10;          // 밀어낼 거리 = 카드 높이 + 사이 간격
+      const h = rects[from].height + gap;         // 밀어낼 거리 = 카드 높이 + 사이 간격
       const half = rects[from].height / 2;        // 반 칸만 넘어가면 자리를 바꾼다
       const startY = e.clientY;
       let to = from;
@@ -4049,18 +4072,25 @@ function wireCardReorder(ds, body){
         handle.removeEventListener('pointerup', up);
         handle.removeEventListener('pointercancel', up);
         cards.forEach(c=>{ c.style.transform=''; c.classList.remove('dragging','shifting'); });
-        if(to !== from){
-          const curLog = getLog(ds);
-          const list = [...curLog.workout.exercises];
-          const [moved] = list.splice(from, 1);
-          list.splice(to, 0, moved);
-          queueSave(ds, {workout:{...curLog.workout, exercises:list}}, {refresh:true});
-        }
+        if(to !== from) onDrop(from, to);
       };
       handle.addEventListener('pointermove', move);
       handle.addEventListener('pointerup', up);
       handle.addEventListener('pointercancel', up);
     });
+  });
+}
+function wireCardReorder(ds, body){
+  wireReorder({
+    wrap: body.querySelector('#exCardsWrap'),
+    itemSel: '.ex-set-card', handleSel: '[data-draghandle]', gap: 10,
+    onDrop: (from, to)=>{
+      const curLog = getLog(ds);
+      const list = [...curLog.workout.exercises];
+      const [moved] = list.splice(from, 1);
+      list.splice(to, 0, moved);
+      queueSave(ds, {workout:{...curLog.workout, exercises:list}}, {refresh:true});
+    },
   });
 }
 
@@ -4158,6 +4188,12 @@ function wireExerciseCards(ds, body){
       mutateExercise(ds, inp.dataset.noteex, ex=>{ ex.note = e.target.value; return ex; });
     });
   });
+  // 홈트 체크 — 저장하면 운동명 옆에 '홈트' 가 붙는다
+  body.querySelectorAll('[data-homeex]').forEach(box=>{
+    box.addEventListener('change', ()=>{
+      mutateExercise(ds, box.dataset.homeex, ex=>{ ex.home = box.checked; return ex; });
+    });
+  });
   // 내 방식 / 선생님 방식
   body.querySelectorAll('[data-modeseg] button').forEach(btn=>{
     btn.addEventListener('click', ()=>{
@@ -4242,7 +4278,7 @@ function renderPickerRoutinePane(){
       <div style="font-family:var(--font-display);font-size:22px">${r.name}</div>
       <div style="font-size:12px;color:var(--text-faint);margin:2px 0 12px">${r.date} · ${routineSummary(r)}</div>
       ${(r.notes && r.notes.length) ? `<div class="pt-empty" style="padding:12px 14px;margin-bottom:14px">${r.notes.join('\n').replace(/</g,'&lt;').split('\n').join('<br>')}</div>` : ''}
-      ${r.items.map((it,i)=> i===rtItemIdx ? rtItemEditHtml(i) : rtItemViewHtml(it,i)).join('')}
+      <div id="rtItemsWrap">${r.items.map((it,i)=> i===rtItemIdx ? rtItemEditHtml(i) : rtItemViewHtml(it,i)).join('')}</div>
       <div class="pt-actions">
         <button class="primary-btn" id="rtApply">이 루틴으로 오늘 기록 채우기</button>
         <button class="ghost-btn" id="rtCopy">복사해서 고치기</button>
@@ -4251,6 +4287,21 @@ function renderPickerRoutinePane(){
       </div>`;
     pane.querySelector('#rtBack').addEventListener('click', ()=>{ routineView=null; rtItemIdx=null; renderPickerRoutinePane(); });
     wireRtItem(pane);
+    /* 루틴 안에서 운동 순서 바꾸기 — 놓는 즉시 루틴에 저장된다 */
+    wireReorder({
+      wrap: pane.querySelector('#rtItemsWrap'),
+      itemSel: '.rt-item', handleSel: '[data-rtdrag]', gap: 10,
+      onDrop: async (from, to)=>{
+        const list = [...r.items];
+        const [moved] = list.splice(from, 1);
+        list.splice(to, 0, moved);
+        r.items = list; r.itemsEdited = true;
+        rtItemIdx = null; rtItemDraft = null;
+        await saveRoutine(r);
+        renderPickerRoutinePane();
+        showToast('순서를 바꿨어요');
+      },
+    });
     pane.querySelector('#rtApply').addEventListener('click', ()=>applyRoutineToDay(r));
     pane.querySelector('#rtCopy').addEventListener('click', ()=>copyRoutine(r));
     pane.querySelector('#rtEdit').addEventListener('click', ()=>openRoutineEditor(r));
@@ -4281,10 +4332,11 @@ const esc = t => String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;')
 function rtItemViewHtml(it, i){
   const ex = it.exId ? getEx(it.exId) : null;
   return `<div class="rt-item tap" data-rtitem="${i}">
-    <div class="hd"><span class="nm">${esc(it.rawName)}</span><span class="sum">${itemSummary(it)}</span><span class="chev">›</span></div>
+    <div class="hd"><button class="ex-drag rt-drag" data-rtdrag="${i}" aria-label="순서 바꾸기">⠿</button><span class="nm">${esc(it.rawName)}</span><span class="sum">${itemSummary(it)}</span><span class="chev">›</span></div>
     ${ex ? `<div class="rt-linked">→ 도감의 <b>${esc(ex.name)}</b>에 연결됨
              <button class="rt-one" data-rtone="${i}">이것만 가져오기</button></div>`
-         : `<div class="warn">도감에서 못 찾은 운동이에요. 눌러서 골라주세요.</div>`}
+         : `<div class="rt-linked rt-unlinked">도감에 없는 운동이라 <b>이 이름 그대로</b> 가져와요. 눌러서 바꿀 수 있어요.
+             <button class="rt-one" data-rtone="${i}">이것만 가져오기</button></div>`}
     ${it.steps.length? `<div class="steps">${it.steps.map((x,j)=>`${j+1}. ${esc(x)}`).join('\n')}</div>`:''}
     ${it.notes.length? `<div class="steps" style="color:var(--text-faint)">${it.notes.map(esc).join('\n')}</div>`:''}
   </div>`;
@@ -4392,12 +4444,49 @@ async function copyRoutine(r){
   showToast('복사했어요 — 이 복사본을 고치면 원본은 그대로예요');
 }
 
+/* 도감에 없는 운동이라도 '내가 적은 이름 그대로' 기록할 수 있게,
+   가져오는 순간 직접 추가 운동으로 만들어 둔다.
+   (같은 이름이 이미 있으면 다시 만들지 않고 그걸 쓴다) */
+function guessPart(name){
+  const n = String(name||'').replace(/\s/g,'');
+  if(/러닝|사이클|바이크|유산소|워킹|걷기|계단|트레드밀/.test(n)) return 'cardio';
+  if(/로우|풀다운|풀업|랫|데드|친업|시티드로우/.test(n)) return 'back';
+  if(/벤치|체스트|가슴|푸시업|플라이|딥스|펙덱/.test(n)) return 'chest';
+  if(/숄더|레이즈|어깨|오버헤드|업라이트/.test(n)) return 'shoulder';
+  if(/컬|이두|삼두|트라이셉|킥백|푸시다운/.test(n)) return 'arm';
+  if(/스쿼트|레그|런지|힙|카프|둔근|하체|어덕션|앱덕션/.test(n)) return 'leg';
+  if(/플랭크|크런치|복근|코어|트위스트/.test(n)) return 'core';
+  return 'etc';
+}
+function ensureExFor(rawName){
+  const nm = String(rawName||'').trim() || '이름 없는 운동';
+  const hit = matchExerciseAny(nm);
+  if(hit) return {id:hit, created:false};
+  const same = state.customExercises.find(e=>normName(e.name)===normName(nm));
+  if(same) return {id:same.id, created:false};
+  const id = 'custom-'+Date.now()+'-'+Math.random().toString(36).slice(2,5);
+  state.customExercises.push({id, name:nm, part:guessPart(nm), equip:'기타', muscle:'—',
+    steps:['선생님 루틴에서 가져온 운동이에요. 자세 설명은 도감에서 적어두면 돼요.'],
+    angles:['본인에게 맞는 자세와 각도를 확인하며 진행하세요.'], mine:false, custom:true});
+  lsSave();
+  return {id, created:true};
+}
+
 /* ---- 루틴을 그날 운동 기록으로 옮기기 ---- */
 /* onlyIdx 를 주면 그 항목 하나만 가져온다 (루틴 전체가 아니라 운동 하나씩) */
 function applyRoutineToDay(r, onlyIdx){
-  const picked = Number.isInteger(onlyIdx) ? [r.items[onlyIdx]].filter(Boolean) : r.items;
-  const mapped = picked.filter(it=>it && it.exId);
-  if(!mapped.length){ showToast('연결된 운동이 없어요. 먼저 운동을 골라주세요'); return; }
+  const picked = (Number.isInteger(onlyIdx) ? [r.items[onlyIdx]] : r.items).filter(Boolean);
+  if(!picked.length){ showToast('가져올 운동이 없어요'); return; }
+  /* 도감에 연결이 안 된 항목도 버리지 않는다 — 적어둔 이름 그대로 운동을 만들어 가져온다 */
+  const made = [];
+  const mapped = picked.map(it=>{
+    if(it.exId && getEx(it.exId)) return {it, exId: it.exId};
+    const got = ensureExFor(it.rawName);
+    if(got.created) made.push(it.rawName);
+    it.exId = got.id;                       // 다음부터는 바로 연결되도록 루틴에도 적어 둔다
+    return {it, exId: got.id};
+  });
+  if(made.length) saveRoutine(r);
   const pickerEl = document.getElementById('pickerOverlay');
   const pickerOpen = pickerEl.classList.contains('open');
   const ds = (pickerOpen && pickerEl.dataset.forDate) || state.draftDate || todayStr();
@@ -4406,8 +4495,8 @@ function applyRoutineToDay(r, onlyIdx){
   document.getElementById('routineListOverlay').classList.remove('open');
   if(!state.draft || state.draftDate!==ds){ switchTab('calendar'); openDay(ds); }
   const cur = getLog(ds);
-  const list = mapped.map(it=>({
-    id: it.exId, uid: newExUid(), mode:'pt', ptPlanId:null, routineId:r.id, note:'',
+  const list = mapped.map(({it, exId})=>({
+    id: exId, uid: newExUid(), mode:'pt', ptPlanId:null, routineId:r.id, note:'',
     warmupSets: [],
     workSets: it.sets.length ? it.sets.map(x=>({reps:x.reps||'', weight:x.weight||'', failed:false, failReason:'', memo:''}))
                              : [emptySet()],
@@ -4417,9 +4506,11 @@ function applyRoutineToDay(r, onlyIdx){
   queueSave(ds, {workout:{...cur.workout,
     type: cur.workout.type==='none' ? 'personal' : cur.workout.type,
     exercises:[...cur.workout.exercises, ...list]}}, {refresh:true});
-  showToast(mapped.length===1
-    ? `${getEx(mapped[0].exId) ? getEx(mapped[0].exId).name : '운동'} 가져왔어요 · 저장을 눌러주세요`
-    : `${mapped.length}개 운동을 채웠어요 · 저장을 눌러주세요`);
+  const first = getEx(mapped[0].exId);
+  showToast((mapped.length===1
+      ? `${first ? first.name : '운동'} 가져왔어요 · 저장을 눌러주세요`
+      : `${mapped.length}개 운동을 채웠어요 · 저장을 눌러주세요`)
+    + (made.length ? ` (도감에 없어서 ${made.join('·')} 은(는) 새로 만들었어요)` : ''));
 }
 
 /* ---- 붙여넣기 등록/수정 ---- */
@@ -4448,7 +4539,7 @@ function openRoutineEditor(existing){
       + rs.map(r=>`${rs.length>1 ? `<b>${r.name}</b> — 운동 ${r.items.length}개<br>` : `<b>운동 ${r.items.length}개</b>로 정리돼요<br>`}`
         + r.items.map(it=>{
             const ex = it.exId ? getEx(it.exId) : null;
-            return `&nbsp;· ${it.rawName} — ${itemSummary(it)}${ex? '' : ' <span style="color:var(--danger)">(도감 연결 필요)</span>'}`;
+            return `&nbsp;· ${it.rawName} — ${itemSummary(it)}${ex? '' : ' <span style="color:var(--text-faint)">(도감에 없음 · 이 이름 그대로)</span>'}`;
           }).join('<br>')).join('<br><br>');
   };
   raw.addEventListener('input', refresh); refresh();
