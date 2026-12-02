@@ -714,6 +714,12 @@
   .set-fail-reason input{font-size:12.5px;}
   .set-memo-row{margin:2px 0 8px 38px;}
   .set-memo-row input{font-size:12.5px;}
+  /* 사유·메모 줄 오른쪽 끝의 지우기 (✕) */
+  .set-fail-reason,.set-memo-row{display:flex;align-items:center;gap:5px;}
+  .set-fail-reason input,.set-memo-row input{flex:1;min-width:0;}
+  .row-del{flex:none;width:26px;height:26px;padding:0;border:none;border-radius:7px;background:transparent;
+    color:var(--text-faint);font-size:13px;line-height:1;cursor:pointer;font-family:inherit;}
+  .row-del:hover{background:var(--surface-2);color:var(--danger);}
   .ex-note-row{margin-top:10px;}
   /* 입력칸은 항상 기본 글자색. 색은 저장 후 '보기' 상태에서만 쓴다. */
   .ex-note-row label{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text-muted);margin-bottom:5px;}
@@ -2222,7 +2228,7 @@ const LS_KEY = 'fitlog.v1';
    "저장했어요" 가 떠도 실제로는 아무것도 안 남는다(기록이 사라진 것처럼 보임).
    그래서 사진 알맹이는 용량이 훨씬 큰 IndexedDB 에 따로 두고,
    localStorage 에는 글자 기록만 남긴다. */
-const APP_BUILD = '2026-12-02 달력배치정리';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
+const APP_BUILD = '2026-12-02 실패메모지우기';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
 const IDB_NAME = 'fitlog', IDB_STORE = 'photos';
 let _idb = null;
 /* 창고에 확실히 들어간 사진 id.
@@ -3962,8 +3968,8 @@ function setRow(exId, kind, idx, s, label){
     <span class="set-f"><input type="text" inputmode="decimal" placeholder="kg" class="set-kg" value="${String(s.weight??'').replace(/"/g,'&quot;')}"><i class="set-unit">kg</i></span>
     <button class="set-more ${failed?'on':''}" data-setmore="${exId}" data-kind2="${kind}" data-idx2="${idx}" aria-label="세트 더보기">⋯</button>
   </div>
-  ${failed? `<div class="set-fail-reason"><input type="text" class="set-fail-why" data-exid2="${exId}" data-kind4="${kind}" data-idx4="${idx}" placeholder="왜 못 했는지 (예: 마지막 2회 못 듦, 어깨 통증)" value="${(s.failReason||'').replace(/"/g,'&quot;')}"></div>`:''}
-  ${(s.memo!=null && s.memo!=='') || s.memoOpen ? `<div class="set-memo-row"><input type="text" class="set-memo" data-exid5="${exId}" data-kind5="${kind}" data-idx5="${idx}" placeholder="이 세트 메모 (예: 그립 바꿔봄)" value="${(s.memo||'').replace(/"/g,'&quot;')}"></div>`:''}`;
+  ${failed? `<div class="set-fail-reason"><input type="text" class="set-fail-why" data-exid2="${exId}" data-kind4="${kind}" data-idx4="${idx}" placeholder="왜 못 했는지 (예: 마지막 2회 못 듦, 어깨 통증)" value="${(s.failReason||'').replace(/"/g,'&quot;')}"><button class="row-del" data-failclear="${exId}" data-kind6="${kind}" data-idx6="${idx}" aria-label="실패 표시 지우기" title="실패 표시 지우기">✕</button></div>`:''}
+  ${(s.memo!=null && s.memo!=='') || s.memoOpen ? `<div class="set-memo-row"><input type="text" class="set-memo" data-exid5="${exId}" data-kind5="${kind}" data-idx5="${idx}" placeholder="이 세트 메모 (예: 그립 바꿔봄)" value="${(s.memo||'').replace(/"/g,'&quot;')}"><button class="row-del" data-memoclear="${exId}" data-kind7="${kind}" data-idx7="${idx}" aria-label="이 세트 메모 지우기" title="메모 지우기">✕</button></div>`:''}`;
 }
 /* ---- 세트 더보기 메뉴 ----
    실패 표시 / 운동 메모로 이동 / 세트 삭제. 화면 밖으로 안 나가게 위치를 보정한다. */
@@ -4187,6 +4193,28 @@ function wireExerciseCards(ds, body){
     inp.addEventListener('input', e=>{
       const kind=inp.dataset.kind5, idx=Number(inp.dataset.idx5);
       mutateExercise(ds, inp.dataset.exid5, ex=>{ ex[kind][idx]={...ex[kind][idx], memo:e.target.value}; return ex; });
+    });
+  });
+  /* ✕ — 사유만 지우는 게 아니라 '실패' 표시까지 같이 없앤다.
+     (사유 글자만 지우면 실패 표시가 남아 있어서 지울 방법이 없었다) */
+  body.querySelectorAll('[data-failclear]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const kind=btn.dataset.kind6, idx=Number(btn.dataset.idx6);
+      mutateExercise(ds, btn.dataset.failclear, ex=>{
+        ex[kind][idx] = {...ex[kind][idx], failed:false, failReason:''};
+        return ex;
+      });
+      renderDaySheet(ds);
+    });
+  });
+  body.querySelectorAll('[data-memoclear]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const kind=btn.dataset.kind7, idx=Number(btn.dataset.idx7);
+      mutateExercise(ds, btn.dataset.memoclear, ex=>{
+        ex[kind][idx] = {...ex[kind][idx], memo:'', memoOpen:false};
+        return ex;
+      });
+      renderDaySheet(ds);
     });
   });
   body.querySelectorAll('.set-fail-why').forEach(inp=>{
