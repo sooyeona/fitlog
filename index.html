@@ -216,13 +216,18 @@
   .day-cell > *{position:relative;z-index:1;}
   .day-cell.selected{box-shadow:0 0 0 2px var(--accent) inset;}
   .day-top{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;}
-  .ib-mark{width:6px;height:6px;border-radius:50%;background:var(--inbody);flex:none;}
+  .ib-mark{width:6px;height:6px;border-radius:50%;background:var(--inbody);flex:none;margin-left:auto;}
   .day-num{font-family:var(--font-mono);font-size:13px;font-weight:600;color:var(--text-muted);}
 
-  .day-dots{display:flex;align-items:center;gap:3px;flex-wrap:nowrap;overflow:hidden;min-width:0;}
+  .day-dots{display:flex;align-items:center;gap:3px;flex-wrap:nowrap;overflow:hidden;min-width:0;min-height:6px;}
+  /* 칸이 좁으면 '홈트' 가 날짜와 같이 못 서므로 '홈' 만 남긴다 (375px 미만) */
+  @media (max-width:384px){ .day-home i{display:none;} }  /* 375px 화면에서 28일 + 홈트 는 윗줄이 넘친다 (실측) */
   .dot-more{font-family:var(--font-mono);font-size:9.5px;font-weight:600;color:var(--text-faint);
     line-height:1;white-space:nowrap;margin-left:1px;}
   .dot{width:6px;height:6px;border-radius:50%;flex:none;}
+  /* 홈트만 한 날 — 칸은 안 칠하고 작은 주황 글자로만 표시한다 */
+  .day-home{font-size:9px;color:var(--personal);line-height:1;white-space:nowrap;flex:none;}
+  .day-home i{font-style:normal;}
   /* 좁은 화면에서는 칸을 세로로 넉넉하게, 점과 글자는 작게 */
   @media (max-width:480px){
     .cal-grid{gap:4px;}
@@ -241,6 +246,7 @@
   .legend .dot{width:8px;height:8px;}
   .legend .band{width:14px;height:3px;border-radius:2px;flex:none;}
   .legend .cellsw{width:12px;height:12px;border-radius:4px;flex:none;opacity:.45;}
+  .legend .hmark{font-style:normal;font-size:10px;color:var(--personal);}
 
   /* PT 회차권 현황 — 범례 아래 */
   .pt-pass{margin-top:14px;border:1px solid var(--line);border-radius:var(--radius-md);
@@ -946,7 +952,8 @@
         <span><i class="cellsw" style="background:var(--pt)"></i>PT</span>
         <span><i class="dot" style="background:var(--diet)"></i>식단</span>
         <span><i class="dot" style="background:var(--supp)"></i>영양제</span>
-        <span><i class="dot" style="background:var(--inbody)"></i>인바디 (날짜 옆)</span>
+        <span><i class="dot" style="background:var(--inbody)"></i>인바디 (점 줄 오른쪽)</span>
+        <span><i class="hmark">홈트</i>홈트만 한 날 (칸 색 없음)</span>
         <span><i class="band" style="background:var(--period)"></i>생리 (옅으면 몸 상태 나쁨)</span>
       </div>
 
@@ -2215,7 +2222,7 @@ const LS_KEY = 'fitlog.v1';
    "저장했어요" 가 떠도 실제로는 아무것도 안 남는다(기록이 사라진 것처럼 보임).
    그래서 사진 알맹이는 용량이 훨씬 큰 IndexedDB 에 따로 두고,
    localStorage 에는 글자 기록만 남긴다. */
-const APP_BUILD = '2026-12-02 홈트횟수제외';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
+const APP_BUILD = '2026-12-02 달력배치정리';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
 const IDB_NAME = 'fitlog', IDB_STORE = 'photos';
 let _idb = null;
 /* 창고에 확실히 들어간 사진 id.
@@ -2780,8 +2787,10 @@ function renderCalendar(){
     const ds = fmtDate(realDate);
     const cell = document.createElement('div');
     const log = state.logs[ds];
-    // 운동한 날은 칸 색으로 표시한다 (개인운동=주황, PT=보라). 홈트만 한 날은 안 칠한다.
-    const wType = (workoutLogged(log) && !homeOnlyDay(log)) ? log.workout.type : null;
+    // 운동한 날은 칸 색으로 표시한다 (개인운동=주황, PT=보라).
+    // 홈트만 한 날은 칠하지 않고, 칸 안에 작은 주황 '홈트' 글자만 남긴다.
+    const homeOnly = workoutLogged(log) && homeOnlyDay(log);
+    const wType = (workoutLogged(log) && !homeOnly) ? log.workout.type : null;
     const inPeriod = !!periodOf(ds);
     const badDay = !inPeriod && log && log.condition && log.condition.level === 'bad';
     cell.className='day-cell'+(c.outside?' outside':'')+(ds===todayS?' today':'')
@@ -2808,14 +2817,16 @@ function renderCalendar(){
     const rest = marks.length - shown.length;
     const dots = shown.map(m=>`<i class="dot" style="background:${m.c}"></i>`).join('')
       + (rest > 0 ? `<span class="dot-more">+${rest}</span>` : '');
-    cell.title = [(wType==='pt'?'PT':(wType?'개인운동':null)), ...marks.map(m=>m.t),
+    cell.title = [(homeOnly ? '홈트' : (wType==='pt'?'PT':(wType?'개인운동':null))), ...marks.map(m=>m.t),
                   (log && log.inbody) ? '인바디' : null,
                   inPeriod ? `생리 ${periodDayNo(ds)}일째` : (badDay ? '몸 상태 안 좋음' : null)
                  ].filter(Boolean).join(' · ');
-    // 인바디는 날짜 오른쪽 끝에 따로 찍는다 (측정한 날은 드물어서 한눈에 보이는 게 낫다)
+    // 인바디는 점 줄 맨 오른쪽에, 홈트는 날짜 오른쪽(윗줄)에.
+    // '홈트' 두 글자는 375px 미만에서 날짜와 같이 서면 넘치므로 '트' 를 CSS 로 숨긴다.
     const ibDot = (log && log.inbody) ? `<i class="ib-mark" title="인바디"></i>` : '';
-    cell.innerHTML = `<span class="day-top"><span class="day-num">${c.d}</span>${ibDot}</span>`
-      + `<div class="day-dots">${dots}</div><span class="day-mins">${mins}</span>`;
+    const homeTag = homeOnly ? `<span class="day-home">홈<i>트</i></span>` : '';
+    cell.innerHTML = `<span class="day-top"><span class="day-num">${c.d}</span>${homeTag}</span>`
+      + `<div class="day-dots">${dots}${ibDot}</div><span class="day-mins">${mins}</span>`;
     cell.addEventListener('click', ()=>openDay(ds));
     grid.appendChild(cell);
   });
