@@ -39,6 +39,7 @@
     --inbody:#D4342C;        /* InBody — 빨강 */
     --danger:#C1587A;        /* 실패·삭제 표시 (영양제 색과 분리) */
     --period:#C4506F;        /* 생리 — 달력 칸 아래 띠 (점이 아니라 띠라서 분홍이어도 안 헷갈린다) */
+    --cond-bad:#9AA0A6;      /* 생리 없이 몸 상태만 '안 좋음' 인 날 — 회색 띠 */
 
     --p-chest:var(--personal);
     --p-back:var(--water);
@@ -92,6 +93,7 @@
       --inbody:#FF6B60;
       --danger:#E28098;
       --period:#F08BA6;
+      --cond-bad:#8C939A;
       --day-tint:.3;
       --brand:#F5A3B4;
       --note-ink:#84AEFF;
@@ -124,6 +126,7 @@
     --inbody:#FF6B60;
     --danger:#E28098;
     --period:#F08BA6;
+    --cond-bad:#8C939A;
     --day-tint:.3;
     --brand:#F5A3B4;
     --note-ink:#84AEFF;
@@ -198,7 +201,11 @@
      점·틴트·물 글자와 자리가 겹치지 않는다. */
   .day-cell.pd::after{content:"";position:absolute;left:6px;right:6px;bottom:4px;height:3px;
     border-radius:2px;background:var(--period);z-index:1;}
-  .day-cell.pd-soft::after{opacity:.4;}
+  /* 생리 없이 몸 상태만 '안 좋음' → 회색 띠 (생리와 색 자체를 다르게) */
+  .day-cell.pd-soft::after{background:var(--cond-bad);}
+  /* 7일 자동 구간 중 아직 안 지난 날 → 옅은 분홍 점선 */
+  .day-cell.pd-next::after{background:none;opacity:.45;
+    background-image:repeating-linear-gradient(90deg,var(--period) 0 4px,transparent 4px 8px);}
   .day-cell{position:relative;aspect-ratio:1/0.92;border-radius:var(--radius-md);border:1px solid var(--line);background:var(--surface);padding:8px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;transition:border-color .12s,transform .08s;min-width:0;overflow:hidden;}
   .day-cell:hover{border-color:var(--text-faint);}
   .day-cell:active{transform:scale(.97);}
@@ -245,6 +252,7 @@
   .legend span{display:inline-flex;align-items:center;gap:6px;}
   .legend .dot{width:8px;height:8px;}
   .legend .band{width:14px;height:3px;border-radius:2px;flex:none;}
+  .legend .band-next{opacity:.45;background-image:repeating-linear-gradient(90deg,var(--period) 0 4px,transparent 4px 8px);}
   .legend .cellsw{width:12px;height:12px;border-radius:4px;flex:none;opacity:.45;}
   .legend .hmark{font-style:normal;font-size:10px;color:var(--personal);}
 
@@ -960,7 +968,9 @@
         <span><i class="dot" style="background:var(--supp)"></i>영양제</span>
         <span><i class="dot" style="background:var(--inbody)"></i>인바디 (점 줄 오른쪽)</span>
         <span><i class="hmark">홈트</i>홈트만 한 날 (칸 색 없음)</span>
-        <span><i class="band" style="background:var(--period)"></i>생리 (옅으면 몸 상태 나쁨)</span>
+        <span><i class="band" style="background:var(--period)"></i>생리</span>
+        <span><i class="band" style="background:var(--cond-bad)"></i>몸 상태 안 좋음</span>
+        <span><i class="band band-next"></i>생리 — 아직 안 지난 날</span>
       </div>
 
       <div class="pt-pass" id="ptPassBar" hidden></div>
@@ -2228,7 +2238,7 @@ const LS_KEY = 'fitlog.v1';
    "저장했어요" 가 떠도 실제로는 아무것도 안 남는다(기록이 사라진 것처럼 보임).
    그래서 사진 알맹이는 용량이 훨씬 큰 IndexedDB 에 따로 두고,
    localStorage 에는 글자 기록만 남긴다. */
-const APP_BUILD = '2026-12-02 실패메모지우기';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
+const APP_BUILD = '2026-12-03 생리예정일점선';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
 const IDB_NAME = 'fitlog', IDB_STORE = 'photos';
 let _idb = null;
 /* 창고에 확실히 들어간 사진 id.
@@ -2799,9 +2809,10 @@ function renderCalendar(){
     const wType = (workoutLogged(log) && !homeOnly) ? log.workout.type : null;
     const inPeriod = !!periodOf(ds);
     const badDay = !inPeriod && log && log.condition && log.condition.level === 'bad';
+    const aheadDay = inPeriod && isFuture(ds);   // 7일 자동 구간 중 아직 안 온 날
     cell.className='day-cell'+(c.outside?' outside':'')+(ds===todayS?' today':'')
       +(wType==='pt' ? ' w-pt' : (wType ? ' w-personal' : ''))
-      +(inPeriod ? ' pd' : (badDay ? ' pd pd-soft' : ''))
+      +(inPeriod ? (aheadDay ? ' pd pd-next' : ' pd') : (badDay ? ' pd pd-soft' : ''))
       +(ds===state.selectedDate?' selected':'');
     // 칸이 좁아서 점은 3개까지만 찍고 나머지는 +N 으로 줄인다.
     const marks = [];
@@ -2825,7 +2836,8 @@ function renderCalendar(){
       + (rest > 0 ? `<span class="dot-more">+${rest}</span>` : '');
     cell.title = [(homeOnly ? '홈트' : (wType==='pt'?'PT':(wType?'개인운동':null))), ...marks.map(m=>m.t),
                   (log && log.inbody) ? '인바디' : null,
-                  inPeriod ? `생리 ${periodDayNo(ds)}일째` : (badDay ? '몸 상태 안 좋음' : null)
+                  inPeriod ? `생리 ${periodDayNo(ds)}일째${aheadDay ? ' (예정)' : ''}`
+                           : (badDay ? '몸 상태 안 좋음' : null)
                  ].filter(Boolean).join(' · ');
     // 인바디는 점 줄 맨 오른쪽에, 홈트는 날짜 오른쪽(윗줄)에.
     // '홈트' 두 글자는 375px 미만에서 날짜와 같이 서면 넘치므로 '트' 를 CSS 로 숨긴다.
@@ -3132,6 +3144,9 @@ function dayGap(a, b){                       // b - a (일)
 function periodEndOf(p){ return p.end || addDaysStr(p.start, PERIOD_DAYS - 1); }
 function periodOf(ds){ return (state.periods||[]).find(p => ds >= p.start && ds <= periodEndOf(p)) || null; }
 function periodDayNo(ds){ const p = periodOf(ds); return p ? dayGap(p.start, ds) + 1 : 0; }
+/* 7일 자동으로 깔린 구간 중 '아직 안 지난 날' — 오늘 이후는 옅은 점선으로 그린다
+   (오늘이 1일째면 남은 6일은 아직 겪지 않은 날이라 확정이 아니다) */
+function isFuture(ds){ return ds > todayStr(); }
 function savePeriods(){ lsSave(); renderCalendar(); }
 function startPeriod(ds){
   if(periodOf(ds)) return;
