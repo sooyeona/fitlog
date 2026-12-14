@@ -363,9 +363,17 @@
   .sum-supp.none{color:var(--text-faint);}
   .sum-supp.none>i{background:var(--line);}
   .sum-meal{display:flex;align-items:baseline;gap:10px;font-size:13.5px;}
+  .sum-meal.has-ph{align-items:center;gap:8px;}
   .sum-meal .lab{color:var(--text-muted);width:46px;flex:none;font-size:12.5px;}
   .sum-meal .tm{font-family:var(--font-mono);font-size:11.5px;color:var(--text-faint);width:42px;flex:none;}
   .sum-meal .tx{flex:1;min-width:0;}
+  /* 끼니 옆 대표 사진 한 장 (여러 장이면 모서리에 장수) */
+  .sum-meal .mph{position:relative;flex:none;line-height:0;cursor:pointer;}
+  .sum-meal .mph img{width:40px;height:40px;border-radius:8px;object-fit:cover;display:block;
+    border:1px solid var(--line);}
+  .sum-meal .mph i{position:absolute;right:-3px;bottom:-3px;min-width:15px;height:15px;border-radius:8px;
+    background:var(--text);color:var(--surface);font-size:9.5px;font-style:normal;font-weight:600;
+    display:grid;place-items:center;padding:0 3px;font-family:var(--font-mono);}
 
   /* 식단 모아보기 탭 */
   /* 뷰 머리 — 제목 한 줄. 설명문·큰 알약 버튼은 뺐다 */
@@ -773,14 +781,30 @@
   .pv-count{font-family:var(--font-mono);font-size:12px;color:rgba(255,255,255,.72);}
   .pv-close{margin-left:auto;width:34px;height:34px;border-radius:50%;border:none;
     background:rgba(255,255,255,.14);color:#fff;font-size:15px;cursor:pointer;}
-  .pv-stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;
+  .pv-time{font-family:var(--font-mono);font-size:12px;color:rgba(255,255,255,.55);}
+  .pv-hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap;
+    font-size:11px;color:rgba(255,255,255,.8);background:rgba(0,0,0,.45);border-radius:999px;padding:4px 11px;}
+  /* 끼니 줄 — 지금 보고 있는 끼니 */
+  .pv-meals{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:12px 14px 0;}
+  .pv-meals button{border:none;background:none;border-radius:999px;padding:4px 10px;cursor:pointer;
+    font-family:inherit;font-size:11.5px;color:rgba(255,255,255,.45);}
+  .pv-meals button.on{color:#fff;background:rgba(255,255,255,.16);}
+  /* 이 끼니의 사진들 */
+  .pv-strip{display:flex;justify-content:safe center;gap:7px;padding:12px 14px 18px;
+    overflow-x:auto;touch-action:pan-x pan-y;}
+  .pv-strip img{width:52px;height:52px;border-radius:8px;object-fit:cover;display:block;flex:none;
+    border:2px solid transparent;opacity:.55;cursor:pointer;}
+  .pv-strip img.on{border-color:#fff;opacity:1;}
+  .pv-stage{flex:none;width:100%;aspect-ratio:1/1;position:relative;display:flex;align-items:center;justify-content:center;
     padding:0 8px calc(16px + env(safe-area-inset-bottom));touch-action:none;}
-  .pv-stage img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;
+  .pv-stage img{width:100%;height:100%;object-fit:cover;border-radius:0;
     user-select:none;-webkit-user-drag:none;}
-  .pv-arrow{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:56px;border:none;
-    background:rgba(255,255,255,.12);color:#fff;font-size:24px;cursor:pointer;border-radius:10px;}
-  .pv-arrow.left{left:6px;} .pv-arrow.right{right:6px;}
-  @media (max-width:520px){ .pv-arrow{display:none;} }
+  .pv-arrow{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;
+    border:1px solid rgba(255,255,255,.22);
+    background:rgba(0,0,0,.4);color:#fff;font-size:20px;line-height:1;cursor:pointer;
+    display:grid;place-items:center;padding:0;}
+  .pv-arrow.left{left:10px;} .pv-arrow.right{right:10px;}
+  .photo-overlay .pv-wrap{justify-content:center;}
   .meal-row > label{font-size:12.5px;color:var(--text-muted);}
   .snack-row{display:grid;grid-template-columns:52px 96px 1fr 32px 30px;gap:8px;align-items:center;margin-bottom:8px;}
   .snack-del{border:none;background:transparent;color:var(--text-faint);font-size:14px;cursor:pointer;font-family:inherit;}
@@ -827,16 +851,21 @@
   .ex-set-thumb svg{width:70px;height:70px;flex:none;}
   .ex-set-noicon{font-size:10px;font-weight:700;color:#cfd6ca;}
   /* 이름 줄 전체가 접고 펴는 자리 — 손가락으로 누르기 쉽게 위아래 여백을 넉넉히 준다 */
-  .ex-set-titlewrap{flex:1;min-width:0;cursor:pointer;padding:6px 0;margin:-6px 0;-webkit-tap-highlight-color:transparent;}
-  .ex-set-name{display:block;font-size:14px;font-weight:600;}
+  .ex-set-titlewrap{flex:1;min-width:0;padding:6px 0;margin:-6px 0;-webkit-tap-highlight-color:transparent;}
+  /* 이름을 누르면 그 운동의 운동법이 열린다 (접기는 옆의 ▾ 버튼) */
+  .ex-set-name{display:block;font-size:14px;font-weight:600;padding:0;border:none;background:none;
+    color:var(--text);font-family:inherit;text-align:left;cursor:pointer;
+    border-bottom:1px dotted var(--text-faint);}
   .ex-set-muscle{display:block;font-size:11px;color:var(--text-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .ex-set-remove{flex:none;width:28px;height:28px;margin-left:6px;border-radius:50%;border:none;background:var(--surface-2);color:var(--text-faint);cursor:pointer;font-size:11px;}
   .ex-set-remove:hover{color:var(--danger);}
   .ex-set-nameline{display:flex;align-items:center;gap:4px;min-width:0;}
   .ex-set-nameline .ex-set-name{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .ex-set-min{flex:none;font-family:var(--font-mono);font-size:12px;font-weight:400;color:var(--note-ink);}
-  .ex-fold{flex:none;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;
-    color:var(--text-faint);font-size:11px;line-height:1;transition:transform .15s;}
+  .ex-fold{flex:none;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;
+    border:none;background:none;border-radius:50%;cursor:pointer;font-family:inherit;
+    color:var(--text-faint);font-size:12px;line-height:1;transition:transform .15s,background .12s;}
+  .ex-fold:hover{background:var(--surface-2);}
   .ex-set-card.collapsed .ex-fold{transform:rotate(-90deg);}
   .ex-set-card.collapsed .ex-set-body{display:none;}
   .ex-set-card.collapsed .ex-set-muscle{color:var(--text-muted);}
@@ -1081,14 +1110,18 @@
   <div class="pv-wrap">
     <div class="pv-top">
       <span class="pv-badge" id="pvBadge"></span>
+      <span class="pv-time" id="pvTime"></span>
       <span class="pv-count" id="pvCount"></span>
       <button class="pv-close" id="pvClose" aria-label="닫기">✕</button>
     </div>
     <div class="pv-stage" id="pvStage">
       <img id="pvImg" alt="식단 사진">
-      <button class="pv-arrow left" id="pvPrev" aria-label="이전 사진">‹</button>
-      <button class="pv-arrow right" id="pvNext" aria-label="다음 사진">›</button>
+      <button class="pv-arrow left" id="pvPrev" aria-label="이전">‹</button>
+      <button class="pv-arrow right" id="pvNext" aria-label="다음">›</button>
+      <span class="pv-hint" id="pvHint"></span>
     </div>
+    <div class="pv-meals" id="pvMeals"></div>
+    <div class="pv-strip" id="pvStrip"></div>
   </div>
 </div>
 
@@ -1690,8 +1723,21 @@ function parseSetLine(line){
   if(mW) weight = mW[1];
   const mR = t.match(/(\d+)\s*(?:번|회|개|reps?)/i);
   if(mR) reps = mR[1];
-  const mS = t.match(/(\d+)\s*(?:세트|셋트|sets?)/i);
-  if(mS) count = Math.min(30, Math.max(1, parseInt(mS[1],10)));
+  /* "좌우 한다리씩이 1세트, 총 3세트" 처럼 '세트' 가 여러 번 나오면
+     '총' 이 붙은 쪽을 쓰고, 없으면 마지막에 적힌 것을 쓴다 (앞엣것은 설명인 경우가 많다) */
+  const allS = [...t.matchAll(/(\d+)\s*(?:세트|셋트|sets?)/gi)];
+  if(allS.length){
+    const tot = allS.find(m => /총\s*$/.test(t.slice(0, m.index)));
+    const pickS = tot || allS[allS.length - 1];
+    count = Math.min(30, Math.max(1, parseInt(pickS[1],10)));
+  }
+  /* "좌우 한다리씩이 1세트, 총 3세트" → 왼쪽·오른쪽을 따로 적어야 하니 칸을 두 배로.
+     (한쪽씩 하는 운동은 좌/우를 따로 기록해야 무게 차이가 보인다) */
+  let uni = false;
+  if(/(좌우|양쪽|한쪽|한\s*다리|한\s*팔)/.test(t) && /(씩|교차|번갈)/.test(t)){
+    count = Math.min(30, count * 2);
+    uni = true;
+  }
   if(reps === null){
     const mX = t.match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+)(?:\s*[x×*]\s*(\d+))?/i);
     if(mX){
@@ -1708,7 +1754,7 @@ function parseSetLine(line){
     reps = '최대';
   }
   if(reps === null) return null;         // 횟수가 아예 없으면 세트로 치지 않는다
-  return {weight, reps, count};
+  return {weight, reps, count, uni};
 }
 
 /* ---- 루틴 원문을 루틴 여러 개 / 운동 블록으로 쪼개기 ----
@@ -1794,7 +1840,10 @@ function parseRoutineChunk(name, lines){
 
     if(set){
       if(!item) start('(이름 없음)');
-      for(let k=0;k<set.count;k++) item.sets.push({weight:set.weight ?? '', reps:set.reps ?? ''});
+      for(let k=0;k<set.count;k++) item.sets.push({weight:set.weight ?? '', reps:set.reps ?? '',
+        side: set.uni ? (k % 2 ? 'R' : 'L') : undefined});
+      // 긴 문장 안에 세트가 섞여 있으면(설명 + "x 15개씩(총 3세트)") 글도 메모로 남긴다
+      if(body.length > 35) item.notes.push(body);
       return;
     }
     if(numbered){
@@ -1812,7 +1861,12 @@ function parseRoutineChunk(name, lines){
        단, '- 설명…' 이 길어서 다음 줄로 넘어간 경우(앞의 - 가 없다)는 새 운동이 아니라
        그 운동 설명의 이어진 줄이다. 이름처럼 안 생겼고 이미 운동이 열려 있으면 메모로 붙인다.
        (예: "위에서 잠깐 멈춘다 생각해주기" 가 운동으로 잡히던 것) */
-    if(item && !looksLikeName(t)){ item.notes.push(t); return; }
+    if(!looksLikeName(t)){
+      // 이름처럼 안 생긴 줄은 설명이다. 운동이 열려 있으면 그 운동 메모로,
+      // 아직 없으면 루틴 메모로 둔다 (아래에서 첫 운동의 설명으로 옮겨 붙인다).
+      (item ? item.notes : routine.notes).push(t);
+      return;
+    }
     start(t);
   });
   push();
@@ -1822,11 +1876,15 @@ function parseRoutineChunk(name, lines){
      그 한 줄이 루틴 제목으로 먹혀서 운동이 0개가 된다.
      이럴 땐 루틴 제목을 그대로 운동 이름으로 쓴다. */
   /* 운동 이름 없이 세트만 잡힌 경우도 같은 상황이다 — 루틴 제목이 곧 운동 이름이다. */
-  if(routine.items.length === 1 && routine.items[0].rawName === '(이름 없음)' && name){
+  /* 첫 줄(= 루틴 제목으로 먹은 줄)이 사실은 첫 운동의 이름인 경우.
+     "레그 익스텐션 / 설명… / -12kg x 20개 / 레그 컬 / …" 처럼 제목 없이 바로 시작하면
+     첫 운동이 '(이름 없음)' 으로 남는다. 운동이 여러 개여도 마찬가지다. */
+  if(routine.items.length && routine.items[0].rawName === '(이름 없음)' && name){
     const it = routine.items[0];
     it.rawName = name;
     it.exId = matchExerciseAny(name);
-    it.steps = [...routine.notes, ...it.steps];   // 번호 설명은 이 운동의 설명이다
+    it.steps  = [...routine.notes, ...it.steps];
+    it.notes  = [...routine.notes.filter(()=>false), ...it.notes];
     routine.notes = [];
   }
   if(!routine.items.length && (routine.notes.length || name)){
@@ -1891,12 +1949,13 @@ function routineSummary(r){
 }
 function itemSummary(it){
   if(!it.sets.length) return '세트 지정 없음';
+  const uni = it.sets.some(x=>x && (x.side==='L'||x.side==='R'));
   const g = {};
   it.sets.forEach(x=>{ const k=`${x.weight||'-'}|${x.reps||'-'}`; g[k]=(g[k]||0)+1; });
   return Object.entries(g).map(([k,c])=>{
     const [w,rp]=k.split('|');
     return `${w!=='-'? (w==='빈봉'?'빈봉 ':w+'kg ') : ''}${rp!=='-'? rp+'회':''} ×${c}`.trim();
-  }).join(' · ');
+  }).join(' · ') + (uni ? ' (좌·우 따로)' : '');
 }
 
 /* ---- 외부 레퍼런스 검색용 영문 운동명 ----
@@ -2100,7 +2159,6 @@ const state = {
   suppOrder:[],      // 영양제 칩 순서 (직접 끌어서 바꾼 순서)
   ptPass:null,       // 끊어둔 PT 회차권 {total, start} — 다시 등록하면 통째로 갈아끼운다
   sectionEdit:{},    // 하루 기록에서 펼쳐서 편집 중인 구역 (기본은 요약 보기)
-  cardFold:{},       // 운동 카드 접힘 상태 (화면에서만 쓰고 저장하지 않음)
   draft:null,        // 열려 있는 하루 기록의 편집 중 사본 (저장 눌러야 반영)
   draftDate:null,
   dirty:false,
@@ -2164,8 +2222,21 @@ function normalizeDiet(raw){
 function emptySet(){ return {reps:'', weight:'', failed:false, failReason:'', memo:''}; }
 function normalizeSet(x){
   const s = (x && typeof x==='object') ? x : {};
+  const side = (s.side === 'L' || s.side === 'R') ? s.side : undefined;
   return {reps:s.reps??'', weight:s.weight??'', failed:!!s.failed,
-          failReason:s.failReason||'', memo:s.memo||''};
+          failReason:s.failReason||'', memo:s.memo||'', side};
+}
+/* 세트 번호 — 한쪽씩 하는 운동은 '1왼 / 1오' 처럼 좌우를 붙여 한 세트로 묶어 센다 */
+function setLabels(list){
+  let n = 0;
+  return (list||[]).map(s=>{
+    if(s && (s.side === 'L' || s.side === 'R')){
+      if(s.side === 'L' || n === 0) n++;
+      return n + (s.side === 'L' ? '왼' : '오');
+    }
+    n++;
+    return n + '세트';
+  });
 }
 // 저장된 기록을 현재 스키마로 맞춘다. 예전 버전이 쓴 문서(workout.exerciseIds)나
 // 필드가 빠진 문서를 열어도 화면이 깨지지 않게 하기 위한 이관/보정 단계.
@@ -2187,6 +2258,8 @@ function normalizeLog(raw, date){
     uid: e.uid || newExUid(),
     mode: e.mode==='pt' ? 'pt' : 'mine',      // 선생님 운동법대로 / 내 방식대로
     home: !!e.home,                           // 집에서 한 운동(홈트)
+    // 카드 접힘 — 저장되는 값이다. 정하지 않았으면(undefined) 지난 날짜는 접고 오늘은 편다.
+    fold: e.fold === true ? true : (e.fold === false ? false : undefined),
     ptPlanId: e.ptPlanId || null,             // 따라한 선생님 운동법
     note: e.note || '',                       // 운동 중 메모
     photos: Array.isArray(e.photos) ? e.photos : [],
@@ -2248,7 +2321,7 @@ const LS_KEY = 'fitlog.v1';
    "저장했어요" 가 떠도 실제로는 아무것도 안 남는다(기록이 사라진 것처럼 보임).
    그래서 사진 알맹이는 용량이 훨씬 큰 IndexedDB 에 따로 두고,
    localStorage 에는 글자 기록만 남긴다. */
-const APP_BUILD = '2026-12-11 식단탭홈트';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
+const APP_BUILD = '2026-12-14 좌우세트';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
 const IDB_NAME = 'fitlog', IDB_STORE = 'photos';
 let _idb = null;
 /* 창고에 확실히 들어간 사진 id.
@@ -3287,7 +3360,8 @@ function workoutExsHtml(log, opts){
     if(!ex) return '';
     const rows = []
       .concat((en.warmupSets||[]).map((x,i)=>({n:'W'+(i+1), x})))
-      .concat((en.workSets||[]).map((x,i)=>({n:(i+1)+'세트', x})))
+      .concat((()=>{ const L = setLabels(en.workSets||[]);
+          return (en.workSets||[]).map((x,i)=>({n:L[i], x})); })())
       .filter(r=> r.x.reps!=='' || r.x.weight!=='' || r.x.failed || r.x.memo);
     return `<div class="sum-ex">
       <div class="sum-ex-name">${ex.name}${en.minutes? ` <span class="ex-set-min">${en.minutes}분</span>`:''}${(en.home && !allHome)? ` <span class="sum-tag home">홈트</span>`:''}${en.mode==='pt'? ` <span class="sum-tag">선생님</span>`:''}${
@@ -3476,48 +3550,129 @@ function pickExPhoto(ds, uid){
 }
 
 /* ---- 사진 크게 보기 (좌우 스와이프) ---- */
-let photoViewer = {list:[], idx:0};
-function openPhotoViewer(list, idx){
-  photoViewer = {list, idx};
-  const ov = document.getElementById('photoOverlay');
-  ov.classList.add('open');
+/* 사진 뷰어 — 끼니 단위로 묶어서 본다.
+   좌우(화살표·스와이프) = 다음 끼니 · 아래 줄 = 그 끼니 안의 사진들.
+   운동 사진처럼 묶을 게 없으면 한 덩어리로 두고, 그때는 좌우가 사진 넘기기가 된다. */
+let photoViewer = {groups:[], gi:0, pi:0};
+function pvGroup(){ return photoViewer.groups[photoViewer.gi] || {items:[]}; }
+function pvMulti(){ return photoViewer.groups.length > 1; }
+/* 그날 식단 사진을 끼니별로 묶는다 (시간순). 끼니를 못 찾은 사진은 맨 뒤 '기타' 로. */
+function mealPhotoGroups(log){
+  const dd = (log && log.diet) || {};
+  const ps = (dd.photos || []).filter(p => p && p.src);
+  const defs = [['아침', dd.breakfast, 'breakfast', null],
+                ['점심', dd.lunch, 'lunch', null],
+                ['저녁', dd.dinner, 'dinner', null]]
+    .concat((dd.snacks || []).map((sn, i) => [`간식${(dd.snacks.length > 1) ? ' ' + (i+1) : ''}`, sn, 'snack', i]));
+  const used = new Set();
+  const groups = defs.map(([label, m, key, idx])=>{
+    const items = ps.filter(p => !used.has(p.id) && p.meal === key
+      && (key !== 'snack' || p.snackIdx == null || p.snackIdx === idx));
+    items.forEach(p => used.add(p.id));
+    return {label, key, idx, time: (m && m.time) || '', items};
+  }).filter(g => g.items.length);
+  groups.sort((a,b)=> mealSortKey(a.time, a.key) - mealSortKey(b.time, b.key));
+  const rest = ps.filter(p => !used.has(p.id));
+  if(rest.length) groups.push({label:'기타', key:null, idx:null, time:'', items:rest});
+  return groups;
+}
+function openPv(){
+  document.getElementById('photoOverlay').classList.add('open');
   renderPhotoViewer();
+}
+function openPhotoViewer(list, idx){           // 예전 호출부 — 한 덩어리
+  const items = (list || []).filter(p => p && p.src);
+  if(!items.length) return;
+  photoViewer = {groups:[{label:null, key:null, idx:null, time:'', items}], gi:0,
+                 pi: Math.max(0, Math.min(Number(idx)||0, items.length-1))};
+  openPv();
+}
+/* 사진 id 하나로 연다 — 그 사진이 들어 있는 끼니 묶음을 찾아서 거기부터 */
+function openMealPhotoViewer(log, photoId){
+  const groups = mealPhotoGroups(log);
+  if(!groups.length) return;
+  let gi = groups.findIndex(g => g.items.some(p => p.id === photoId));
+  if(gi < 0) gi = 0;
+  const pi = Math.max(0, groups[gi].items.findIndex(p => p.id === photoId));
+  photoViewer = {groups, gi, pi};
+  openPv();
 }
 function closePhotoViewer(){ document.getElementById('photoOverlay').classList.remove('open'); }
 function renderPhotoViewer(){
-  const {list, idx} = photoViewer;
-  const ph = list[idx];
+  const g = pvGroup(), ph = g.items[photoViewer.pi];
   if(!ph) return closePhotoViewer();
-  // 운동 사진에는 끼니가 없다 → 뱃지를 '운동' 으로
-  document.getElementById('pvBadge').textContent = ph.meal ? (MEAL_LABEL[ph.meal] || '식단') : '운동';
-  document.getElementById('pvCount').textContent = `${idx+1} / ${list.length}`;
+  const multi = pvMulti();
+  document.getElementById('pvBadge').textContent =
+    g.label || (ph.meal ? (MEAL_LABEL[ph.meal] || '식단') : '운동');
+  document.getElementById('pvTime').textContent = g.time || '';
+  document.getElementById('pvCount').textContent = `${photoViewer.pi+1} / ${g.items.length}`;
   const im = document.getElementById('pvImg');
   im.style.transition = ''; im.style.transform = ''; im.style.opacity = '';
   document.getElementById('photoOverlay').style.background = '';
   im.src = ph.src;
-  document.getElementById('pvPrev').hidden = list.length < 2;
-  document.getElementById('pvNext').hidden = list.length < 2;
+  const steps = multi ? photoViewer.groups.length : g.items.length;
+  document.getElementById('pvPrev').hidden = steps < 2;
+  document.getElementById('pvNext').hidden = steps < 2;
+  // 좌우로 가면 어디로 가는지 알려준다
+  const hint = document.getElementById('pvHint');
+  if(multi){
+    const n = photoViewer.groups.length;
+    const prev = photoViewer.groups[(photoViewer.gi - 1 + n) % n].label;
+    const next = photoViewer.groups[(photoViewer.gi + 1) % n].label;
+    hint.textContent = `← ${prev} · ${next} →`;
+    hint.hidden = false;
+  }else hint.hidden = true;
+  const mealsBox = document.getElementById('pvMeals');
+  mealsBox.innerHTML = multi ? photoViewer.groups.map((x,i)=>
+    `<button data-pvmeal="${i}" class="${i===photoViewer.gi?'on':''}">${x.label}</button>`).join('') : '';
+  mealsBox.hidden = !multi;
+  const strip = document.getElementById('pvStrip');
+  strip.innerHTML = g.items.length > 1 ? g.items.map((p,i)=>
+    `<img src="${p.src}" data-pvpick="${i}" class="${i===photoViewer.pi?'on':''}" alt="">`).join('') : '';
+  strip.hidden = g.items.length < 2;
 }
 function stepPhoto(d){
-  const n = photoViewer.list.length;
-  if(n < 2) return;
-  photoViewer.idx = (photoViewer.idx + d + n) % n;
+  if(pvMulti()){
+    const n = photoViewer.groups.length;
+    photoViewer.gi = (photoViewer.gi + d + n) % n;
+    photoViewer.pi = 0;
+  }else{
+    const n = pvGroup().items.length;
+    if(n < 2) return;
+    photoViewer.pi = (photoViewer.pi + d + n) % n;
+  }
   renderPhotoViewer();
 }
 
+/* 저장 후 보이는 식단 요약.
+   사진은 카드 아래 한 줄이 아니라 **그 끼니 줄 옆에 대표 1장**으로 붙인다(여러 장이면 숫자).
+   누르면 그 끼니부터 크게 보기. 끼니를 못 찾은 사진만 아래 줄에 남는다. */
 function dietSummaryHtml(log){
   const d = log.diet;
-  // 사진과 마찬가지로 적어둔 시간 순으로 늘어놓는다 (간식이 아침보다 이를 수도 있다)
-  const rows = [['아침',d.breakfast,'breakfast'],['점심',d.lunch,'lunch'],['저녁',d.dinner,'dinner']]
-    .concat((d.snacks||[]).map((sn,i)=>[`간식${(d.snacks.length>1)?' '+(i+1):''}`, sn, 'snack']))
+  const all = (d.photos||[]).filter(p=>p && p.src);
+  const used = new Set();
+  const photosOf = (key, idx)=>{
+    const got = all.filter(p=> !used.has(p.id) && p.meal===key
+      && (key!=='snack' || p.snackIdx==null || p.snackIdx===idx));
+    got.forEach(p=>used.add(p.id));
+    return got;
+  };
+  const rows = [['아침',d.breakfast,'breakfast',null],['점심',d.lunch,'lunch',null],['저녁',d.dinner,'dinner',null]]
+    .concat((d.snacks||[]).map((sn,i)=>[`간식${(d.snacks.length>1)?' '+(i+1):''}`, sn, 'snack', i]))
     .filter(([,m])=> m && m.text)
     .map((r,i)=>({r, i, t: mealSortKey(r[1].time, r[2])}))
     .sort((a,b)=> a.t-b.t || a.i-b.i)
     .map(x=>x.r);
-  if(!rows.length && !(log.diet.photos||[]).length) return `<div class="sum-empty">기록 없음</div>`;
-  return `<div class="sum-meals">${rows.map(([lab,m])=>
-    `<div class="sum-meal"><span class="lab">${lab}</span><span class="tm">${m.time||''}</span><span class="tx">${m.text.replace(/</g,'&lt;')}</span></div>`
-  ).join('')}</div>${photoStripHtml(log, false)}`;
+  if(!rows.length && !all.length) return `<div class="sum-empty">기록 없음</div>`;
+  const body = rows.map(([lab,m,key,idx])=>{
+    const ps = photosOf(key, idx);
+    return `<div class="sum-meal${ps.length?' has-ph':''}"><span class="lab">${lab}</span><span class="tm">${m.time||''}</span><span class="tx">${m.text.replace(/</g,'&lt;')}</span>${
+      ps.length ? `<span class="mph" data-phid="${ps[0].id}"><img src="${ps[0].src}" alt="${lab} 사진" loading="lazy">${
+        ps.length>1 ? `<i>${ps.length}</i>` : ''}</span>` : ''}</div>`;
+  }).join('');
+  const rest = all.filter(p=>!used.has(p.id));
+  return `<div class="sum-meals">${body}</div>` + (rest.length ? `<div class="photo-strip">${rest.map(p=>
+    `<div class="photo-thumb" data-phid="${p.id}"><img src="${p.src}" alt="" loading="lazy"><span class="pm">${MEAL_LABEL[p.meal]||''}</span></div>`).join('')}</div>` : '');
 }
 
 // 영양제 요약 — 챙겨 먹은 것만 목록으로
@@ -3642,7 +3797,7 @@ function renderDaySheet(ds){
           <label>운동 시간</label>
           <input type="number" min="0" id="wtDuration" placeholder="분" value="${log.workout.durationMin||''}">
         </div>
-        <div id="exCardsWrap">${renderExerciseCards(log)}</div>
+        <div id="exCardsWrap">${renderExerciseCards(log, ds)}</div>
         <div class="pick-row">
           <button class="pick-btn" id="openPicker">+ 운동 선택하기</button>
           <button class="pick-btn" id="openAddEx">+ 직접 추가</button>
@@ -3858,6 +4013,10 @@ function renderDaySheet(ds){
   body.querySelectorAll('[data-photoidx]').forEach(el=>{
     el.addEventListener('click', ()=>openPhotoViewer(sortedPhotos(getLog(ds)).filter(ph=>ph.src), Number(el.dataset.photoidx)));
   });
+  // 저장 후 요약의 끼니 사진 — 그 끼니부터 크게 보기
+  body.querySelectorAll('[data-phid]').forEach(el=>{
+    el.addEventListener('click', ev=>{ ev.stopPropagation(); openMealPhotoViewer(getLog(ds), el.dataset.phid); });
+  });
   wireExPhotoView(body);
   const waterResetEl = body.querySelector('#waterReset');
   if(waterResetEl) waterResetEl.addEventListener('click', e=>{
@@ -3906,13 +4065,19 @@ function renderDaySheet(ds){
 /* =========================================================
    exercise cards (sets logging) inside the day sheet
    ========================================================= */
-function renderExerciseCards(log){
+/* 이 칸이 접혀 있어야 하나.
+   저장해 둔 값이 있으면 그걸 쓰고, 없으면 지난 날짜는 접은 채로 연다. */
+function exFolded(entry, ds){
+  if(entry.fold === true || entry.fold === false) return entry.fold;
+  return !!(ds && ds < todayStr());
+}
+function renderExerciseCards(log, ds){
   if(!log.workout.exercises.length) return `<div class="empty-note" style="padding:6px 0">아직 선택한 운동이 없어요.</div>`;
   return log.workout.exercises.map(entry=>{
     const ex = getEx(entry.id);
     if(!ex) return '';
     const color = PARTS[ex.part].color;
-    const collapsed = !!state.cardFold[entry.uid];
+    const collapsed = exFolded(entry, ds);
     const warmup = entry.warmupSets||[];
     const work = entry.workSets||[];
     return `
@@ -3922,14 +4087,14 @@ function renderExerciseCards(log){
         <div class="ex-set-thumb" style="background:${color}22">${exThumbHtml(ex, color, 'ex-set-noicon')}</div>
         <!-- 이름 줄 전체가 접고 펴는 자리다 (예전엔 이름을 누르면 도감이 열렸는데,
              접기 버튼이 작아서 옆의 삭제(✕)를 잘못 누르는 일이 잦았다) -->
-        <div class="ex-set-titlewrap" data-foldex="${entry.uid}" role="button" aria-label="${collapsed?'펼치기':'접기'}">
+        <div class="ex-set-titlewrap">
           <span class="ex-set-nameline">
-            <span class="ex-set-name">${ex.name}</span>
+            <button class="ex-set-name" data-exmethod="${ex.id}">${ex.name}</button>
             ${(ex.custom && entry.minutes) ? `<span class="ex-set-min">${entry.minutes}분</span>` : ''}
-            <span class="ex-fold">▾</span>
           </span>
           <span class="ex-set-muscle">${collapsed ? (setSummaryText(entry) || `${ex.equip} · ${ex.muscle}`) : `${ex.equip} · ${ex.muscle}`}</span>
         </div>
+        <button class="ex-fold" data-foldex="${entry.uid}" aria-label="${collapsed?'펼치기':'접기'}">▾</button>
         <button class="ex-set-remove" data-removeex="${entry.uid}" aria-label="운동 삭제">✕</button>
       </div>
       <div class="ex-set-body">
@@ -3943,7 +4108,8 @@ function renderExerciseCards(log){
       <div class="set-rows">${warmup.map((s,i)=>setRow(entry.uid,'warmupSets',i,s,'W')).join('')}</div>` : ''}
       <button class="set-add-btn" data-addset="${entry.uid}" data-kind="warmupSets">+ 웜업 세트 추가</button>
       <div class="set-group-label">세트 <span style="font-weight:500;color:var(--text-faint)">· ⋯ 를 누르면 실패·메모·삭제</span></div>
-      <div class="set-rows">${work.map((s,i)=>setRow(entry.uid,'workSets',i,s,i+1)).join('')}</div>
+      <div class="set-rows">${(()=>{ const L = setLabels(work);
+        return work.map((s,i)=>setRow(entry.uid,'workSets',i,s,L[i])).join(''); })()}</div>
       <button class="set-add-btn" data-addset="${entry.uid}" data-kind="workSets">+ 세트 추가</button>
       ${ex.custom ? `<div class="field-row" style="margin-top:10px">
         <label>이 운동 시간</label>
@@ -3972,7 +4138,10 @@ function setSummaryText(entry){
     const rs = r==='-' ? '' : (/^\d+(\.\d+)?$/.test(r) ? ' '+r+'회' : ' '+r);
     return `${ws}${rs} ×${c}`.trim();
   });
-  return `${sets.length}세트 · ${parts.join(' · ')}`;
+  // 한쪽씩 하는 운동은 좌·우 두 칸이 한 세트다
+  const uni = sets.filter(x=>x.side==='L'||x.side==='R').length;
+  const n = uni ? Math.ceil((sets.length - uni) + uni/2) : sets.length;
+  return `${n}세트${uni?' (좌·우)':''} · ${parts.join(' · ')}`;
 }
 // 선생님 운동법을 따르는 중이면 그 지시를 카드 안에서 바로 보여준다.
 function ptHintHtml(entry){
@@ -4047,7 +4216,7 @@ function openSetMenu(ds, btn){
       }
     }else if(act === 'note'){
       // 이 세트에만 달리는 메모 — 아래 '운동 중 메모'와는 따로다
-      state.cardFold[exId] = false;
+      mutateExercise(ds, exId, ex=>{ ex.fold = false; return ex; });
       mutateExercise(ds, exId, ex=>{
         const c = ex[kind][idx];
         ex[kind][idx] = {...c, memoOpen:true, memo:c.memo||''};
@@ -4188,12 +4357,21 @@ function wireExerciseCards(ds, body){
       queueSave(ds, {workout:{...cur.workout, exercises:list}}, {refresh:true});
     });
   });
+  /* 접기 — 화면 상태가 아니라 기록에 저장한다.
+     편 채로 저장하면 다음에 열 때도 펴져 있고, 접은 채로 저장하면 접혀 있다. */
   body.querySelectorAll('[data-foldex]').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      const id = btn.dataset.foldex;
-      state.cardFold[id] = !state.cardFold[id];
+    btn.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      const uid = btn.dataset.foldex;
+      const cur = (getLog(ds).workout.exercises||[]).find(e=>e.uid===uid);
+      const now = exFolded(cur||{}, ds);
+      mutateExercise(ds, uid, ex=>{ ex.fold = !now; return ex; });
       renderDaySheet(ds);
     });
+  });
+  /* 운동 이름 — 내가 넣어둔 운동법(선생님 루틴·직접 입력)을 바로 연다 */
+  body.querySelectorAll('[data-exmethod]').forEach(btn=>{
+    btn.addEventListener('click', ev=>{ ev.stopPropagation(); openExerciseDetailPt(btn.dataset.exmethod); });
   });
   wireCardReorder(ds, body);
   body.querySelectorAll('[data-addset]').forEach(btn=>{
@@ -4569,9 +4747,9 @@ function applyRoutineToDay(r, onlyIdx){
   if(!state.draft || state.draftDate!==ds){ switchTab('calendar'); openDay(ds); }
   const cur = getLog(ds);
   const list = mapped.map(({it, exId})=>({
-    id: exId, uid: newExUid(), mode:'pt', ptPlanId:null, routineId:r.id, note:'',
+    id: exId, uid: newExUid(), mode:'pt', ptPlanId:null, routineId:r.id, note:'', fold:true,
     warmupSets: [],
-    workSets: it.sets.length ? it.sets.map(x=>({reps:x.reps||'', weight:x.weight||'', failed:false, failReason:'', memo:''}))
+    workSets: it.sets.length ? it.sets.map(x=>({reps:x.reps||'', weight:x.weight||'', failed:false, failReason:'', memo:'', side:x.side}))
                              : [emptySet()],
   }));
   // 오늘 이미 적어둔 기록은 그대로 두고 **아래에 덧붙인다**
@@ -4659,15 +4837,25 @@ document.getElementById('pvClose').addEventListener('click', closePhotoViewer);
 let pvDragged = false;
 document.getElementById('photoOverlay').addEventListener('click', e=>{
   if(pvDragged){ pvDragged = false; return; }
-  if(e.target.closest('.pv-top')) return;            // 위쪽 버튼 줄은 각자 처리
+  if(e.target.closest('.pv-top,.pv-meals,.pv-strip,.pv-arrow')) return;   // 조작 줄은 각자 처리
   // 사진 위를 눌렀으면 그대로 두고, 바깥 여백을 눌렀을 때만 닫는다.
   // (이벤트 target 은 브라우저마다 달라서 좌표로 판단한다)
   const r = document.getElementById('pvImg').getBoundingClientRect();
   const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
   if(!inside) closePhotoViewer();
 });
-document.getElementById('pvPrev').addEventListener('click', ()=>stepPhoto(-1));
-document.getElementById('pvNext').addEventListener('click', ()=>stepPhoto(1));
+document.getElementById('pvPrev').addEventListener('click', e=>{ e.stopPropagation(); stepPhoto(-1); });
+document.getElementById('pvNext').addEventListener('click', e=>{ e.stopPropagation(); stepPhoto(1); });
+document.getElementById('pvMeals').addEventListener('click', e=>{
+  const b = e.target.closest('[data-pvmeal]'); if(!b) return;
+  e.stopPropagation();
+  photoViewer.gi = Number(b.dataset.pvmeal); photoViewer.pi = 0; renderPhotoViewer();
+});
+document.getElementById('pvStrip').addEventListener('click', e=>{
+  const im = e.target.closest('[data-pvpick]'); if(!im) return;
+  e.stopPropagation();
+  photoViewer.pi = Number(im.dataset.pvpick); renderPhotoViewer();
+});
 /* 가로로 밀면 사진 넘기기, 아래로 내리면 닫기.
    방향은 8px 움직인 순간 한 번만 정한다 — 중간에 바뀌면 손가락 따라가는 게 어색해진다. */
 (function(){
@@ -4685,6 +4873,9 @@ document.getElementById('pvNext').addEventListener('click', ()=>stepPhoto(1));
   };
 
   stage.addEventListener('pointerdown', e=>{
+    // 화살표 위에서는 잡지 않는다 — setPointerCapture 를 하면 click 이 stage 로 가버려서
+    // 화살표 버튼이 아예 안 눌린다.
+    if(e.target.closest && e.target.closest('.pv-arrow')) return;
     x0 = e.clientX; y0 = e.clientY; dir = null;
     img.style.transition = '';
     try{ stage.setPointerCapture(e.pointerId); }catch(err){}
@@ -5845,7 +6036,7 @@ function importWorkoutFrom(srcDs, onlyIdx){
     (c.workSets||[]).forEach(x=>delete x.memoOpen);
     return c;
   });
-  copied.forEach(c=>{ c.uid = newExUid(); });     // 새 칸으로 들어간다
+  copied.forEach(c=>{ c.uid = newExUid(); c.fold = true; });  // 새 칸으로, 접은 채로 들어간다
   queueSave(ds, {workout:{
     ...cur.workout,
     type: cur.workout.type==='none' ? src.workout.type : cur.workout.type,
@@ -5964,7 +6155,15 @@ function renderDietTab(){
 
   fitDietSupNames();
 
-  // 사진을 누르면 카드가 아니라 사진 보기가 열린다
+  // 끼니 옆 사진을 누르면 카드가 아니라 그 끼니부터 크게 보기
+  feed.querySelectorAll('[data-phid]').forEach(el=>{
+    el.addEventListener('click', ev=>{
+      ev.stopPropagation();
+      const card = el.closest('[data-dietday]'); if(!card) return;
+      const ds = card.dataset.dietday;
+      openMealPhotoViewer(normalizeLog(state.logs[ds], ds), el.dataset.phid);
+    });
+  });
   feed.querySelectorAll('[data-photoidx]').forEach(el=>{
     el.addEventListener('click', ev=>{
       ev.stopPropagation();
