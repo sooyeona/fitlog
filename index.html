@@ -292,6 +292,8 @@
   .sheet-head .save-status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .sheet-head .save-status{font-size:11px;color:var(--text-faint);font-family:var(--font-mono);}
   .sheet-body{padding:20px 22px 28px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;}
+  /* 자동으로 스크롤될 때라도 칸이 화면 끝에 바싹 붙지 않게 */
+  .sheet-body input,.sheet-body textarea,.sheet-body select{scroll-margin:90px 0 120px;}
   /* 좌우 스와이프로 날짜를 넘길 때 내용이 살짝 밀려 들어온다 */
   @keyframes daySlidePrev{from{opacity:.4;transform:translateX(-20px);}to{opacity:1;transform:none;}}
   @keyframes daySlideNext{from{opacity:.4;transform:translateX(20px);}to{opacity:1;transform:none;}}
@@ -2321,7 +2323,7 @@ const LS_KEY = 'fitlog.v1';
    "저장했어요" 가 떠도 실제로는 아무것도 안 남는다(기록이 사라진 것처럼 보임).
    그래서 사진 알맹이는 용량이 훨씬 큰 IndexedDB 에 따로 두고,
    localStorage 에는 글자 기록만 남긴다. */
-const APP_BUILD = '2026-12-14 좌우세트';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
+const APP_BUILD = '2026-12-14 입력칸스크롤2';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
 const IDB_NAME = 'fitlog', IDB_STORE = 'photos';
 let _idb = null;
 /* 창고에 확실히 들어간 사진 id.
@@ -2829,6 +2831,11 @@ function updateBodyScrollLock(){
    body 가 position:fixed 라 그 상태가 그대로 굳어 시트가 안 움직이는 것처럼 보인다.
    키보드가 내려가는 순간(또는 앱으로 돌아오는 순간) 원래대로 되돌려 준다. */
 function unstickScroll(){
+  /* 입력 중(키보드 올라와 있음)에는 아무것도 건드리지 않는다.
+     키보드가 떠 있으면 사파리가 입력칸을 보이려고 문서를 조금 밀어 올려 두는데,
+     여기서 그걸 0 으로 되돌리면 화면이 갑자기 튄다 (칸을 옮겨 누를 때 focusout 으로 불린다). */
+  const ae = document.activeElement;
+  if(ae && ae.matches && ae.matches('input,textarea,select')) return;
   // 잠겨 있을 때만 건드린다 — 평소 화면 스크롤 위치는 절대 움직이지 않는다
   if(document.body.classList.contains('modal-open')){
     const se = document.scrollingElement || document.documentElement;
@@ -2837,6 +2844,26 @@ function unstickScroll(){
   updateBodyScrollLock();        // 열린 시트가 없는데 잠겨 있으면 여기서 풀린다
 }
 document.addEventListener('focusout', ()=>setTimeout(unstickScroll, 60));
+
+/* 입력칸을 누르면 시트가 갑자기 아래로 밀리던 것.
+   브라우저가 포커스된 칸을 '보기 좋은 자리'로 옮기려고 스크롤을 건드리는데,
+   이미 잘 보이던 칸이면 그냥 둬야 한다. 누른 순간 자리를 기억해 두고 되돌린다.
+   (화면 아래쪽 = 키보드에 가릴 자리에 있던 칸은 브라우저가 올리도록 그냥 둔다) */
+(function(){
+  const body = document.getElementById('daySheetBody');
+  if(!body) return;
+  body.addEventListener('focusin', e=>{
+    const el = e.target;
+    if(!el || !el.matches || !el.matches('input,textarea,select')) return;
+    const keep = body.scrollTop;
+    const r = el.getBoundingClientRect();
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    if(r.top < 8 || r.bottom > vh * 0.55) return;     // 가려질 자리면 브라우저에 맡긴다
+    const restore = ()=>{ if(body.scrollTop !== keep) body.scrollTop = keep; };
+    requestAnimationFrame(restore);
+    [60, 180, 360].forEach(ms=>setTimeout(restore, ms));
+  });
+})();
 window.addEventListener('pageshow', unstickScroll);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) unstickScroll(); });
 if(window.visualViewport){
