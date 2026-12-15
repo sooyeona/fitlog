@@ -685,6 +685,32 @@
   .rt-item .nm{font-size:14.5px;font-weight:700;}
   .rt-item .sum{font-size:12px;color:var(--text-muted);}
   .rt-item .steps{font-size:12.5px;color:var(--text-muted);line-height:1.7;margin-top:8px;white-space:pre-wrap;}
+  /* 운동 상세의 '선생님 루틴에서 온 것' — 설명은 접어 두고 버튼은 작게 */
+  .rh{border:1px solid var(--line);border-radius:var(--radius-md);padding:12px 14px;margin-bottom:9px;
+    background:var(--surface);}
+  .rh-h{margin:2px 0 8px;font-size:12px;font-weight:600;color:var(--text-faint);}
+  .rh-top{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;}
+  /* 제일 크고 진한 줄은 '운동 이름'(루틴 원문에 적힌 이름) */
+  .rh-top .nm{font-size:15.5px;font-weight:700;}
+  /* 세트 요약이 길면 이름 줄을 밀지 않고 아래로 내려간다 */
+  .rh-top .sum{font-size:12px;color:var(--text-muted);font-family:var(--font-mono);margin-left:auto;}
+  .rh-sub{font-size:11.5px;color:var(--text-faint);margin-top:3px;}
+  .rh-det{margin-top:8px;}
+  .rh-det summary{font-size:12px;color:var(--text-muted);cursor:pointer;list-style:none;}
+  .rh-det summary::-webkit-details-marker{display:none;}
+  .rh-det summary::before{content:'▸ ';color:var(--text-faint);}
+  .rh-det[open] summary::before{content:'▾ ';}
+  /* 설명 — 번호를 왼쪽 칸으로 빼고 본문은 본문색으로 (크기는 그대로 12.5px) */
+  .rh-steps{font-size:12.5px;margin-top:8px;display:flex;flex-direction:column;gap:7px;}
+  .rh-steps > div{display:grid;grid-template-columns:15px minmax(0,1fr);gap:7px;line-height:1.75;}
+  .rh-steps i{font-style:normal;color:var(--text-faint);font-family:var(--font-mono);font-size:11.5px;}
+  .rh-steps span{color:var(--text);}
+  .rh-same{margin-top:7px;font-size:12px;color:var(--text-faint);}
+  .rh-acts{display:flex;gap:7px;margin-top:10px;}
+  .rh-btn{border:1px solid var(--line);background:transparent;color:var(--text-muted);
+    border-radius:var(--radius-sm);padding:6px 11px;font-size:12px;font-family:inherit;cursor:pointer;
+    white-space:nowrap;}
+  .rh-btn:hover{border-color:var(--accent);color:var(--accent);}
   .rt-item .warn{font-size:12px;color:var(--danger);margin-top:6px;}
   .rt-item select{margin-top:8px;}
   /* 항목을 눌러 펼치면 그 자리에서 고친다 */
@@ -2324,7 +2350,7 @@ const LS_KEY = 'fitlog.v1';
    "저장했어요" 가 떠도 실제로는 아무것도 안 남는다(기록이 사라진 것처럼 보임).
    그래서 사진 알맹이는 용량이 훨씬 큰 IndexedDB 에 따로 두고,
    localStorage 에는 글자 기록만 남긴다. */
-const APP_BUILD = '2026-12-14 식단줄정렬2';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
+const APP_BUILD = '2026-12-15 루틴카드정리3';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
 const IDB_NAME = 'fitlog', IDB_STORE = 'photos';
 let _idb = null;
 /* 창고에 확실히 들어간 사진 id.
@@ -4559,7 +4585,7 @@ function renderPickerRoutinePane(){
       ${(r.notes && r.notes.length) ? `<div class="pt-empty" style="padding:12px 14px;margin-bottom:14px">${r.notes.join('\n').replace(/</g,'&lt;').split('\n').join('<br>')}</div>` : ''}
       <div id="rtItemsWrap">${r.items.map((it,i)=> i===rtItemIdx ? rtItemEditHtml(i) : rtItemViewHtml(it,i)).join('')}</div>
       <div class="pt-actions">
-        <button class="primary-btn" id="rtApply">이 루틴으로 오늘 기록 채우기</button>
+        <button class="primary-btn" id="rtApply">오늘 기록 채우기</button>
         <button class="ghost-btn" id="rtCopy">복사해서 고치기</button>
         <button class="ghost-btn" id="rtEdit">원문 다시 붙여넣기</button>
         <button class="ghost-btn" id="rtDel" style="border-color:var(--danger);color:var(--danger);flex:0 0 auto;min-width:0;padding:0 14px">삭제</button>
@@ -5117,19 +5143,38 @@ function ptSetsHtml(sets){
     </div>`).join('');
 }
 // 루틴에서 온 몫을 카드로 그린다 (읽기 전용 — 고치는 건 루틴 쪽에서)
+/* 선생님 루틴에서 온 몫 (최신순).
+   **맨 위(제일 최신) 설명은 펴 두고**, 아래 것들만 접는다 — 설명 보려고 여는 화면이니까.
+   같은 운동이면 설명이 루틴마다 똑같은 경우가 많아서, 같은 내용이면 '위와 같음' 이라고 알려준다. */
 function routineHitsHtml(hits){
   if(!hits.length) return '';
-  return `<h4 style="margin:4px 0 8px;font-size:14px">선생님 루틴에서 온 것</h4>` +
-    hits.map(({r,it})=>`<div class="rt-item">
-      <div class="hd"><span class="nm">${r.name}</span><span class="sum">${itemSummary(it)}</span></div>
-      <div style="font-size:12px;color:var(--text-faint);margin-top:4px">${r.date? r.date+' · ' : ''}루틴 원문에는 <b>${it.rawName}</b>(으)로 적혀 있었어요</div>
-      ${it.steps.length? `<div class="steps">${it.steps.map((x,j)=>`${j+1}. ${x}`).join('\n').replace(/</g,'&lt;')}</div>`:''}
-      ${it.notes.length? `<div class="steps" style="color:var(--text-faint)">${it.notes.join('\n').replace(/</g,'&lt;')}</div>`:''}
-      <div class="pt-actions" style="margin-top:10px">
-        <button class="primary-btn" data-rtitemapply="${r.id}">이 운동만 오늘 기록에 넣기</button>
-        <button class="ghost-btn" data-rtopen="${r.id}">루틴 전체 보기</button>
+  const seen = new Set();
+  return `<h4 class="rh-h">선생님 루틴에서 온 것 ${hits.length}건</h4>` +
+    hits.map(({r,it}, idx)=>{
+      const steps = (it.steps||[]), notes = (it.notes||[]);
+      const key = [...steps, ...notes].join('\n').trim();
+      const dup = key && seen.has(key);
+      if(key) seen.add(key);
+      const lines = steps.length + notes.length;
+      const first = idx === 0;              // 제일 최신 루틴만 펴 둔다
+      /* 번호는 왼쪽 칸으로 빼고 본문은 본문색 — 줄이 넘어가도 번호 아래로 안 흘러든다 */
+      const stepsHtml = steps.map((x,j)=>
+          `<div><i>${j+1}</i><span>${String(x).replace(/</g,'&lt;')}</span></div>`).join('')
+        + notes.map(x=>`<div><i>·</i><span>${String(x).replace(/</g,'&lt;')}</span></div>`).join('');
+      return `<div class="rh">
+      <div class="rh-top">
+        <span class="nm">${it.rawName || r.name}</span>
+        <span class="sum">${itemSummary(it)}</span>
       </div>
-    </div>`).join('');
+      <div class="rh-sub">${r.name}${r.date? ' · '+r.date : ''}</div>
+      ${!lines ? '' : `<details class="rh-det"${first?' open':''}><summary>설명 ${lines}줄${
+          dup ? ' (위와 같음)' : ''}</summary><div class="rh-steps">${stepsHtml}</div></details>`}
+      <div class="rh-acts">
+        <button class="rh-btn" data-rtitemapply="${r.id}">오늘 기록에 넣기</button>
+        <button class="rh-btn" data-rtopen="${r.id}">루틴 보기 ›</button>
+      </div>
+    </div>`;
+    }).join('');
 }
 function wireRoutineHits(pane, e){
   pane.querySelectorAll('[data-rtitemapply]').forEach(btn=>{
