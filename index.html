@@ -801,6 +801,22 @@
   /* 사진 뷰어는 다른 시트 위에 떠야 한다.
      z-index 가 같으면 DOM 에서 뒤에 있는 데이터 시트가 위로 올라와
      '보기'를 눌러도 아무 일도 안 일어난 것처럼 보인다. */
+  /* 앱 안 카메라 */
+  .cam-overlay{background:#000;backdrop-filter:none;align-items:center;z-index:320;}
+  .cam-overlay .cam-wrap{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;}
+  .cam-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:16px;}
+  .cam-lab{font-size:14px;font-weight:600;color:#fff;}
+  .cam-x{margin-left:auto;width:34px;height:34px;border-radius:50%;border:none;
+    background:rgba(255,255,255,.16);color:#fff;font-size:14px;cursor:pointer;}
+  .cam-stage{width:100%;aspect-ratio:1/1;background:#111;overflow:hidden;}
+  .cam-stage video{width:100%;height:100%;object-fit:cover;display:block;}
+  .cam-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:26px 24px 30px;}
+  .cam-side{flex:0 0 72px;border:none;background:none;color:rgba(255,255,255,.75);
+    font-family:inherit;font-size:12.5px;cursor:pointer;text-align:center;}
+  .cam-side.ghost{color:rgba(255,255,255,.4);cursor:default;}
+  .cam-shot{width:68px;height:68px;border-radius:50%;background:#fff;cursor:pointer;
+    border:4px solid rgba(255,255,255,.35);background-clip:padding-box;}
+  .cam-shot:active{transform:scale(.94);}
   .photo-overlay{background:#0A0C0A;backdrop-filter:none;align-items:center;z-index:300;}
   .photo-overlay .pv-wrap{width:100%;height:100%;display:flex;flex-direction:column;}
   .pv-top{display:flex;align-items:center;gap:10px;padding:14px 16px;
@@ -1151,6 +1167,22 @@
     </div>
     <div class="pv-meals" id="pvMeals"></div>
     <div class="pv-strip" id="pvStrip"></div>
+  </div>
+</div>
+
+<!-- 앱 안 카메라 (기본 카메라를 안 거치므로 셔터음이 없다) -->
+<div class="overlay cam-overlay" id="camOverlay">
+  <div class="cam-wrap">
+    <div class="cam-top">
+      <span class="cam-lab" id="camLab"></span>
+      <button class="cam-x" id="camClose" aria-label="닫기">✕</button>
+    </div>
+    <div class="cam-stage"><video id="camVideo" playsinline muted autoplay></video></div>
+    <div class="cam-bar">
+      <button class="cam-side" id="camFlip">전환</button>
+      <button class="cam-shot" id="camShot" aria-label="사진 찍기"></button>
+      <span class="cam-side ghost" id="camNote">소리 안 남</span>
+    </div>
   </div>
 </div>
 
@@ -2350,7 +2382,7 @@ const LS_KEY = 'fitlog.v1';
    "저장했어요" 가 떠도 실제로는 아무것도 안 남는다(기록이 사라진 것처럼 보임).
    그래서 사진 알맹이는 용량이 훨씬 큰 IndexedDB 에 따로 두고,
    localStorage 에는 글자 기록만 남긴다. */
-const APP_BUILD = '2026-12-15 루틴카드정리3';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
+const APP_BUILD = '2026-12-18 앱내카메라';   // 이 화면이 언제 만든 파일인지 (⇅ 에서 확인)
 const IDB_NAME = 'fitlog', IDB_STORE = 'photos';
 let _idb = null;
 /* 창고에 확실히 들어간 사진 id.
@@ -3510,22 +3542,13 @@ function photoStripHtml(log, editable){
 }
 
 // 사진 고르기 → 줄여서 그날 기록에 넣기
-function pickPhoto(ds, meal, snackIdx){
+function pickPhoto(ds, meal, snackIdx, btn){
   const log = getLog(ds);
   if(((log.diet.photos)||[]).length >= MAX_PHOTOS_PER_DAY){
     showToast(`사진은 하루 ${MAX_PHOTOS_PER_DAY}장까지예요`); return;
   }
-  if(!photoInputEl){
-    photoInputEl = document.createElement('input');
-    photoInputEl.type = 'file';
-    photoInputEl.accept = 'image/*';
-    photoInputEl.multiple = true;
-    photoInputEl.style.display = 'none';
-    document.body.appendChild(photoInputEl);
-  }
-  photoInputEl.value = '';
-  photoInputEl.onchange = async ()=>{
-    const files = [...(photoInputEl.files||[])];
+  const label = MEAL_LABEL[meal] ? MEAL_LABEL[meal] + ' 사진' : '식단 사진';
+  const run = async (files)=>{
     if(!files.length) return;
     showToast('사진을 줄이는 중…');
     const added = [];
@@ -3548,11 +3571,129 @@ function pickPhoto(ds, meal, snackIdx){
     queueSave(ds, {diet:{...d, photos:[...(d.photos||[]), ...added]}}, {refresh:true});
     showToast(`사진 ${added.length}장 추가 · 저장을 눌러주세요`);
   };
-  photoInputEl.click();
+  if(btn) choosePhotoSource(btn, label, run);
+  else pickFiles(run);
 }
 
 // 사진 고르기용 숨은 input (식단·운동이 같이 쓴다)
 let photoInputEl = null;
+
+/* ---- 어디서 가져올지 고르기 (찍기 / 앨범) ----
+   기본 카메라를 거치면 셔터음이 난다(한국 출시 폰은 OS 강제).
+   그래서 '찍기' 는 앱 안 카메라로 받고, 앨범은 예전 그대로 파일 선택을 쓴다. */
+function canUseCamera(){
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+}
+function pickFiles(onFiles){
+  if(!photoInputEl){
+    photoInputEl = document.createElement('input');
+    photoInputEl.type = 'file';
+    photoInputEl.accept = 'image/*';
+    photoInputEl.multiple = true;
+    photoInputEl.style.display = 'none';
+    document.body.appendChild(photoInputEl);
+  }
+  photoInputEl.value = '';
+  photoInputEl.onchange = ()=>{
+    const files = [...(photoInputEl.files||[])];
+    if(files.length) onFiles(files);
+  };
+  photoInputEl.click();
+}
+function choosePhotoSource(btn, label, onFiles){
+  if(!canUseCamera()) return pickFiles(onFiles);     // 카메라를 못 쓰면 그냥 앨범
+  closeSetMenu();
+  const back = document.createElement('div');
+  back.className = 'set-menu-back';
+  const menu = document.createElement('div');
+  menu.className = 'set-menu';
+  menu.innerHTML = `<button data-src="cam">사진 찍기</button><button data-src="file">앨범에서 고르기</button>`;
+  document.body.appendChild(back); document.body.appendChild(menu);
+  const r = btn.getBoundingClientRect();
+  const mw = menu.offsetWidth, mh = menu.offsetHeight;
+  let left = Math.min(r.right - mw, window.innerWidth - mw - 10);
+  let top  = r.bottom + 6;
+  if(top + mh > window.innerHeight - 10) top = Math.max(10, r.top - mh - 6);
+  menu.style.left = Math.max(10, left) + 'px';
+  menu.style.top = top + 'px';
+  back.addEventListener('click', closeSetMenu);
+  menu.addEventListener('click', e=>{
+    const src = e.target.dataset && e.target.dataset.src;
+    if(!src) return;
+    closeSetMenu();
+    if(src === 'file') pickFiles(onFiles);
+    else openCamera(label, onFiles);
+  });
+}
+
+/* ---- 앱 안 카메라 ----
+   미리보기를 띄워 두고 찍을 때 그 화면을 캔버스로 떠낸다. 기본 카메라를 안 거치니 소리가 없다.
+   **스트림을 반드시 꺼야 한다** — 안 끄면 카메라가 켜진 채로 남아 배터리를 먹는다.
+   닫기 / 찍은 뒤 / 앱을 벗어났을 때 세 군데에서 끈다. */
+let camStream = null, camFacing = 'environment', camOnFiles = null;
+function camStop(){
+  if(camStream){ try{ camStream.getTracks().forEach(t=>t.stop()); }catch(e){} }
+  camStream = null;
+  const v = document.getElementById('camVideo');
+  if(v) v.srcObject = null;
+}
+function closeCamera(){
+  camStop();
+  document.getElementById('camOverlay').classList.remove('open');
+  camOnFiles = null;
+}
+async function camStart(){
+  camStop();
+  const v = document.getElementById('camVideo');
+  camStream = await navigator.mediaDevices.getUserMedia({
+    video:{ facingMode: camFacing, width:{ideal:1920}, height:{ideal:1920} }, audio:false });
+  v.srcObject = camStream;
+  try{ await v.play(); }catch(e){}
+}
+async function openCamera(label, onFiles){
+  camOnFiles = onFiles;
+  camFacing = 'environment';
+  document.getElementById('camLab').textContent = label || '사진 찍기';
+  document.getElementById('camOverlay').classList.add('open');
+  try{
+    await camStart();
+  }catch(err){
+    closeCamera();
+    showToast('카메라를 쓸 수 없어 앨범에서 고를게요');
+    pickFiles(onFiles);
+  }
+}
+function camShoot(){
+  const v = document.getElementById('camVideo');
+  const w = v.videoWidth, h = v.videoHeight;
+  if(!w || !h){ showToast('아직 준비 중이에요'); return; }
+  const side = Math.min(w, h);                       // 미리보기와 같게 정사각형으로 잘라 담는다
+  const cv = document.createElement('canvas');
+  cv.width = side; cv.height = side;
+  cv.getContext('2d').drawImage(v, (w-side)/2, (h-side)/2, side, side, 0, 0, side, side);
+  const done = (file)=>{
+    const cb = camOnFiles;
+    closeCamera();
+    if(cb && file) cb([file]);
+  };
+  if(cv.toBlob){
+    cv.toBlob(b=>{
+      if(!b) return done(null);
+      let f;
+      try{ f = new File([b], 'cam.jpg', {type:'image/jpeg'}); }catch(e){ f = b; f.name = 'cam.jpg'; }
+      done(f);
+    }, 'image/jpeg', 0.92);
+  }else done(null);
+}
+document.getElementById('camClose').addEventListener('click', closeCamera);
+document.getElementById('camShot').addEventListener('click', camShoot);
+document.getElementById('camFlip').addEventListener('click', async ()=>{
+  camFacing = camFacing === 'environment' ? 'user' : 'environment';
+  try{ await camStart(); }catch(e){ showToast('카메라를 바꾸지 못했어요'); }
+});
+// 앱을 벗어나면 카메라를 끈다
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) closeCamera(); });
+window.addEventListener('pagehide', closeCamera);
 /* ---- 운동 칸에 붙는 사진 (식단 사진과 같은 창고를 쓴다) ---- */
 const MAX_PHOTOS_PER_EX = 6;
 function exPhotos(entry){ return (entry && entry.photos) || []; }
@@ -3566,21 +3707,13 @@ function exPhotoStripHtml(entry, editable){
       ${editable ? `<button class="photo-del" data-exphotodel="${ph.id}" data-exuid="${entry.uid}" aria-label="사진 삭제">✕</button>` : ''}
     </div>`).join('')}</div>`;
 }
-function pickExPhoto(ds, uid){
+function pickExPhoto(ds, uid, btn){
   const cur0 = (getLog(ds).workout.exercises||[]).find(e=>e.uid===uid);
   if(!cur0) return;
   if(exPhotos(cur0).length >= MAX_PHOTOS_PER_EX){
     showToast(`운동 하나에 사진은 ${MAX_PHOTOS_PER_EX}장까지예요`); return;
   }
-  if(!photoInputEl){
-    photoInputEl = document.createElement('input');
-    photoInputEl.type = 'file'; photoInputEl.accept = 'image/*'; photoInputEl.multiple = true;
-    photoInputEl.style.display = 'none';
-    document.body.appendChild(photoInputEl);
-  }
-  photoInputEl.value = '';
-  photoInputEl.onchange = async ()=>{
-    const files = [...(photoInputEl.files||[])];
+  const run = async (files)=>{
     if(!files.length) return;
     showToast('사진을 줄이는 중…');
     const added = [];
@@ -3600,7 +3733,8 @@ function pickExPhoto(ds, uid){
     renderDaySheet(ds);
     showToast(`사진 ${added.length}장 추가 · 저장을 눌러주세요`);
   };
-  photoInputEl.click();
+  if(btn) choosePhotoSource(btn, '운동 사진', run);
+  else pickFiles(run);
 }
 
 /* ---- 사진 크게 보기 (좌우 스와이프) ---- */
@@ -4055,7 +4189,7 @@ function renderDaySheet(ds){
   // 식단 사진
   body.querySelectorAll('[data-photoadd]').forEach(btn=>{
     btn.addEventListener('click', ()=>pickPhoto(ds, btn.dataset.photoadd,
-      btn.dataset.snackidx != null ? Number(btn.dataset.snackidx) : null));
+      btn.dataset.snackidx != null ? Number(btn.dataset.snackidx) : null, btn));
   });
   body.querySelectorAll('[data-photodel]').forEach(btn=>{
     btn.addEventListener('click', e=>{
@@ -4393,7 +4527,7 @@ function wireExPhotoView(root){
 }
 function wireExerciseCards(ds, body){
   body.querySelectorAll('[data-exphotoadd]').forEach(btn=>{
-    btn.addEventListener('click', ()=>pickExPhoto(ds, btn.dataset.exphotoadd));
+    btn.addEventListener('click', ()=>pickExPhoto(ds, btn.dataset.exphotoadd, btn));
   });
   body.querySelectorAll('[data-exphotodel]').forEach(btn=>{
     btn.addEventListener('click', ev=>{
